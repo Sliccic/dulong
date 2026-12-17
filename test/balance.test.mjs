@@ -102,3 +102,55 @@ test("cachedBalance：只读缓存、不发请求；换了密钥、不支持的�
 	assert.equal(cachedBalance({ ...deepseek(), key: "" }), undefined);
 	assert.equal(up.requests.length, 1, "后面没有再发过请求");
 });
+
+const aihubRelay = (key = "sk-aihub-1234567890", url = "https://aihub.dog/v1") => resolveConfig({ Provider: "relay", RelayURL: url, RelayKey: key, RelayModel: "gpt-6.2-sol" });
+const aihubCustom = (key = "sk-aihub-custom-1234") =>
+	resolveConfig({
+		Provider: "custom:abc",
+		CustomIds: "abc",
+		Custom_abc_Name: "AIHub",
+		Custom_abc_Format: "openai",
+		Custom_abc_URL: "https://aihub.dog",
+		Custom_abc_Key: key,
+		Custom_abc_Model: "gpt-6.2-sol",
+	});
+
+async function fakeAIHub(t, handler) {
+	const up = await startFakeProvider({ other: handler });
+	t.after(() => up.close());
+	surge.reset();
+	surge.route = url => url.replace("https://aihub.dog", up.url);
+	return up;
+}
+
+test("supportsBalance：AIHub 中转和自定义服务商支持查余额，普通中转不支持", () => {
+	assert.equal(supportsBalance(aihubRelay()), true);
+	assert.equal(supportsBalance(aihubRelay("k", "https://AIHUB.DOG")), true);
+	assert.equal(supportsBalance(aihubCustom()), true);
+	assert.equal(supportsBalance(resolveConfig({ Provider: "relay", RelayURL: "https://example.com/v1", RelayKey: "k", RelayModel: "m" })), false);
+	assert.equal(supportsBalance({ provider: "relay" }), false);
+});
+
+test("AIHub：请求 /v1/usage 与认证头正确，兼容钱包余额与限额 Key 模式", async t => {
+	let body = { balance: 5.15922956, isValid: true, mode: "unrestricted", planName: "钱包余额", remaining: 5.15922956, unit: "USD" };
+	const up = await fakeAIHub(t, () => ({ body }));
+	assert.equal(await getBalance(aihubRelay()), "$5.16");
+	assert.deepEqual([up.requests[0].method, up.requests[0].url, up.requests[0].headers.authorization], ["GET", "/v1/usage", "Bearer sk-aihub-1234567890"]);
+	assert.equal(cachedBalance(aihubRelay()), "$5.16");
+
+	// 自定义服务商同样支持，且因为 provider 不同会单独发起查询
+	assert.equal(await getBalance(aihubCustom()), "$5.16");
+	assert.equal(up.requests.length, 2);
+
+	// 限额 Key 模式
+	body = { mode: "quota_limited", isValid: true, status: "active", quota: { used: 2.5, limit: 15, remaining: 12.5 } };
+	assert.equal(await getBalance(aihubRelay(), { force: true }), "$12.50");
+
+	// 余额耗尽 / 失效 / 归零
+	body = { mode: "quota_limited", isValid: true, status: "quota_exhausted", quota: { used: 15, limit: 15, remaining: 0 } };
+	assert.equal(await getBalance(aihubRelay(), { force: true }), "$0.00（余额不足）");
+
+	// 无有效余额字段（如 null）不误判为 $0.00，保留上次缓存
+	body = { mode: "unrestricted", isValid: true, remaining: null, balance: null };
+	assert.equal(await getBalance(aihubRelay(), { force: true }), "$0.00（余额不足）");
+});
