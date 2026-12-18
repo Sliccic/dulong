@@ -116,6 +116,7 @@ const RULES = {
 		return unique.length > MAX_CUSTOM ? fail(`最多添加 ${MAX_CUSTOM} 个自定义服务商。`) : ok(unique.join(","));
 	},
 	ImageModel: model("绘图的模型名称"),
+	ImageKey: secret("绘图的密钥"),
 	SystemPrompt: raw => {
 		const value = raw
 			.replace(/\r\n?/g, "\n")

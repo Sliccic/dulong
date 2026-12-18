@@ -106,8 +106,10 @@ test("画图（打包后）：请求脚本生成图片并存本地，图片脚�
 	});
 	t.after(() => up.close());
 	const surge = createSurge();
-	const argument = argString({ Provider: "relay", RelayURL: `${up.url}/v1`, RelayModel: "chat", RelayKey: "k", ImageProvider: "relay", ImageModel: "img" });
+	const argument = argString({ Provider: "relay", RelayURL: `${up.url}/v1`, RelayModel: "chat", RelayKey: "chat-k", ImageProvider: "relay", ImageModel: "img", ImageKey: "img-k" });
 	const out = await runBundle("SiriLLM.request.js", { surge, body: siriBody([{ type: "text", text: "嘿Siri让千问换一个小企鹅" }]), argument });
+	assert.equal(up.requests.find(r => r.url.endsWith("/chat/completions")).headers.authorization, "Bearer chat-k");
+	assert.equal(up.requests.find(r => r.url.endsWith("/images/generations")).headers.authorization, "Bearer img-k");
 	const frames = parseFrames(out.response.body);
 	assert.ok(frames.some(f => f.event.endsWith("image_generator_call.completed")));
 	assert.equal(joinDeltas(frames).json.content, "一只小企鹅");
@@ -288,7 +290,7 @@ test("密钥不会出现在任何日志里（五个脚本、日志开到最详�
 	holder.url = up.url;
 	t.after(() => up.close());
 	const secret = "sk-SECRET-1234567890abcdef";
-	const argument = argString({ Provider: "deepseek", DeepSeekKey: secret, ImageProvider: "relay", RelayURL: `${up.url}/v1`, RelayKey: secret, ImageModel: "img", LogLevel: "ALL" });
+	const argument = argString({ Provider: "deepseek", DeepSeekKey: secret, ImageProvider: "relay", RelayURL: `${up.url}/v1`, RelayKey: secret, ImageKey: secret, ImageModel: "img", LogLevel: "ALL" });
 	const logs = [];
 	const surge = createSurge();
 	surge.route = url => url.replace("https://api.deepseek.com", up.url);

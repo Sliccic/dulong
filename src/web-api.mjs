@@ -50,7 +50,7 @@ const plain = text => text.replace(/\uff08[A-Za-z]+\uff09/g, "");
 /** 每个参数的默认值（来自模块参数表） */
 const DEFAULTS = Object.fromEntries(ARGUMENTS.map(({ name, value }) => [name, value]));
 /** 存密钥的那些参数：值不会出现在任何响应里 */
-const SECRET_NAMES = new Set(Object.values(PROVIDERS).map(({ arg }) => `${arg}Key`));
+const SECRET_NAMES = new Set([...Object.values(PROVIDERS).map(({ arg }) => `${arg}Key`), "ImageKey"]);
 
 /**
  * 给前端用的服务商清单。

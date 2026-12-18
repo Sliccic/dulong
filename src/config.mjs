@@ -98,7 +98,7 @@ function imageExtra(baseURL, model, own = {}) {
 }
 
 /**
- * 整理画图配置。画图和对话共用同一家的密钥，所以只需要再选「谁来画」和模型名。
+ * 整理画图配置。支持通过 ImageKey 单独设置绘图密钥；留空时共用对应服务商的密钥。
  * @param {Record<string, string>} args 参数
  * @returns {null|{ok:true,provider:string,label:string,baseURL:string,key:string,model:string,extra:object,optionalExtra?:string[],userAgent?:string,headers?:object}|{ok:false,error:string}} null 表示没开画图
  */
@@ -113,7 +113,8 @@ function resolveImage(args) {
 	if (!preset?.image) return { ok: false, error: `ImageProvider 填得不对（${raw}）。可以填：${IMAGE_PROVIDERS.join("、")}，留空表示不画图。` };
 
 	const model = text("ImageModel") || preset.image.model;
-	const key = text(`${preset.arg}Key`).replace(/^Bearer\s+/i, "");
+	const ownKey = text("ImageKey").replace(/^Bearer\s+/i, "");
+	const key = ownKey || text(`${preset.arg}Key`).replace(/^Bearer\s+/i, "");
 	const baseURL = name === "relay" ? normalizeRelayURL(text("RelayURL")) : preset.baseURL;
 	const failed = error => ({ ok: false, error, label: preset.label });
 	if (!baseURL) return failed("画图用的中转地址（RelayURL）没填，或不是以 http:// 或 https:// 开头。");
@@ -125,7 +126,7 @@ function resolveImage(args) {
 }
 
 /**
- * 用自定义服务商画图：地址、密钥、请求头用它自己的，模型名取 ImageModel。
+ * 用自定义服务商画图：地址、请求头用它自己的，密钥优先用 ImageKey（留空时用它自己的），模型名取 ImageModel。
  * @param {Record<string, string>} args 参数
  * @param {string} id 自定义服务商的编号
  * @returns {{ok:true,provider:string,label:string,baseURL:string,key:string,model:string,extra:object,optionalExtra?:string[],userAgent?:string,headers?:object}|{ok:false,error:string,label:string}} 画图配置
@@ -141,12 +142,13 @@ function resolveCustomImage(args, id) {
 	if (!model) return failed("画图的模型名称（ImageModel）没填。");
 	const gone = imagenGone(baseURL, model);
 	if (gone) return failed(gone);
+	const ownKey = (args.ImageKey ?? "").trim().replace(/^Bearer\s+/i, "");
 	return {
 		ok: true,
 		provider: customProviderId(id),
 		label: profile.name,
 		baseURL,
-		key: profile.key,
+		key: ownKey || profile.key,
 		model,
 		...imageExtra(baseURL, model),
 		...(profile.userAgent && { userAgent: profile.userAgent }),

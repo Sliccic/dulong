@@ -232,12 +232,25 @@ test("画图配置：Imagen 已从 Gemini API 下线，配了就直说该换什�
 	assert.equal(resolveConfig({ ...relay, RelayURL: "https://img.example.com" }).image.ok, true, "别家的中转叫 imagen 照常放行");
 });
 
-test("画图配置：用中转画图时地址和模型名必填，密钥可以不填", () => {
-	const chat = { GrokKey: "g" };
-	const ok = resolveConfig({ ...chat, ImageProvider: "relay", RelayURL: "https://img.example.com", ImageModel: "flux" }).image;
-	assert.deepEqual([ok.ok, ok.baseURL, ok.key, ok.model], [true, "https://img.example.com/v1", "", "flux"]);
-	assert.match(resolveConfig({ ...chat, ImageProvider: "relay", ImageModel: "flux" }).image.error, /RelayURL/);
-	assert.match(resolveConfig({ ...chat, ImageProvider: "relay", RelayURL: "https://img.example.com" }).image.error, /ImageModel/);
+test("画图配置：用中转画图时地址和模型名必填，密钥可以不填；填了 ImageKey 时独立于对话密钥", () => {
+	const chat = { GrokKey: "g", RelayURL: "https://img.example.com", RelayKey: "chat-key" };
+	const ok = resolveConfig({ ...chat, ImageProvider: "relay", ImageModel: "flux" }).image;
+	assert.deepEqual([ok.ok, ok.baseURL, ok.key, ok.model], [true, "https://img.example.com/v1", "chat-key", "flux"]);
+
+	const separateRelay = resolveConfig({ ...chat, ImageProvider: "relay", ImageModel: "flux", ImageKey: "Bearer img-only-key" });
+	assert.equal(separateRelay.key, "g");
+	assert.equal(separateRelay.image.key, "img-only-key", "ImageKey 只给画图用，不影响对话密钥");
+
+	const separateOfficial = resolveConfig({ GrokKey: "chat-g", ImageProvider: "grok", ImageKey: "img-g" });
+	assert.deepEqual([separateOfficial.key, separateOfficial.image.key], ["chat-g", "img-g"]);
+
+	const noFallback = resolveConfig({ Provider: "deepseek", DeepSeekKey: "ds", ImageProvider: "openai", ImageKey: "img-o" });
+	assert.deepEqual([noFallback.image.ok, noFallback.image.key], [true, "img-o"], "单独填了 ImageKey 时，不需要填对应服务商的对话密钥");
+
+	const emptyRelay = resolveConfig({ GrokKey: "g", ImageProvider: "relay", RelayURL: "https://img.example.com", ImageModel: "flux" }).image;
+	assert.deepEqual([emptyRelay.ok, emptyRelay.key], [true, ""]);
+	assert.match(resolveConfig({ GrokKey: "g", ImageProvider: "relay", ImageModel: "flux" }).image.error, /RelayURL/);
+	assert.match(resolveConfig({ GrokKey: "g", ImageProvider: "relay", RelayURL: "https://img.example.com" }).image.error, /ImageModel/);
 });
 
 test("画图配置有问题时不影响对话，只在 image 里说明原因", () => {

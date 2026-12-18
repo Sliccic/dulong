@@ -336,6 +336,10 @@ test("models：给绘图列模型时用绘图服务商的地址和密钥（OpenA
 	assert.deepEqual(result.models, ["img-1", "img-2"]);
 	assert.equal(up.requests[0].headers.authorization, "Bearer img-key");
 
+	const separate = await api("models", { target: "image", values: { ImageProvider: "relay", RelayURL: `${up.url}/v1`, RelayKey: "chat-key", ImageKey: "separate-img-key" } });
+	assert.deepEqual(separate.models, ["img-1", "img-2"]);
+	assert.equal(up.requests[1].headers.authorization, "Bearer separate-img-key");
+
 	assert.deepEqual(await api("models", { target: "image" }), { ok: false, error: "还没有选绘图的服务商。" });
 	assert.deepEqual(await api("models", { target: "image", values: { ImageProvider: "openai" } }), { ok: false, error: "ChatGPT 的密钥没填，画图要用它。" });
 });

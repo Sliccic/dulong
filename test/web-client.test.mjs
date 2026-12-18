@@ -535,8 +535,8 @@ test("选择模型：出错时显示原因；点「取消」或点遮罩收起�
 	assert.equal(panel.sheet(), null);
 });
 
-test("绘图：没选服务商时只有一行；选了才出现模型、测试；用同一家的密钥时说明；不同家时多一行密钥", async () => {
-	const panel = await openPanel({ args: { Provider: "relay", RelayURL: "http://127.0.0.1:1/v1", RelayModel: "m1", RelayKey: "k", GrokKey: "xai-abcdefghijkl" } });
+test("绘图：没选服务商时只有一行；选了才出现模型、单独密钥、测试；留空共用或单独设置都有说明", async () => {
+	const panel = await openPanel({ args: { Provider: "relay", RelayURL: "http://127.0.0.1:1/v1", RelayModel: "m1", RelayKey: "k", GrokKey: "xai-abcdefghijkl", ImageKey: "img-abcdefghijkl" } });
 	assert.deepEqual(panel.labels("绘图"), ["服务商"]);
 	assert.equal(panel.value("绘图", "服务商"), "不画图");
 	assert.deepEqual(
@@ -546,16 +546,27 @@ test("绘图：没选服务商时只有一行；选了才出现模型、测试�
 	);
 
 	panel.choose(panel.select("绘图", "服务商"), "relay");
-	assert.deepEqual(panel.labels("绘图"), ["服务商", "模型"]);
-	assert.match(panel.section("绘图").querySelector(".foot").textContent, /和对话用的是同一把密钥/);
+	assert.deepEqual(panel.labels("绘图"), ["服务商", "模型", "密钥"]);
+	assert.equal(panel.input("绘图", "密钥").attrs.placeholder, "已填写 img-…ijkl");
+	assert.match(panel.section("绘图").querySelector(".foot").textContent, /已单独设置绘图密钥/);
 	assert.equal(panel.hasButton("画一张试试"), true);
+	assert.equal(panel.hasButton("清除密钥"), true, "ImageKey 已保存，可以在这里清除");
+
+	// 清除绘图密钥后，退回与对话/服务商共用的提示
+	panel.section("绘图").findAll(element => element.tagName === "BUTTON" && element.textContent === "清除密钥")[0].click();
+	assert.match(panel.section("绘图").querySelector(".foot").textContent, /留空时与对话共用同一把密钥/);
 
 	panel.choose(panel.select("绘图", "服务商"), "grok");
 	assert.deepEqual(panel.labels("绘图"), ["服务商", "模型", "密钥"]);
 	assert.equal(panel.input("绘图", "模型").attrs.placeholder, "grok-imagine-image-2.0");
-	assert.equal(panel.input("绘图", "密钥").attrs.placeholder, "已填写 xai-…ijkl");
-	assert.ok(!panel.section("绘图").querySelector(".foot").textContent.includes("同一把密钥"));
-	assert.equal(panel.hasButton("清除密钥"), true, "Grok 的密钥已保存，可以在这里清除");
+	assert.equal(panel.input("绘图", "密钥").attrs.placeholder, "保存后会清除");
+
+	// 填写新的绘图密钥并保存，面板刷新后提示已单独设置，且占位显示遮蔽后的绘图密钥
+	panel.type(panel.input("绘图", "密钥"), "sk-separate-img-key");
+	panel.button("保存").click();
+	await panel.settle();
+	assert.equal(panel.input("绘图", "密钥").attrs.placeholder, "已填写 sk-s…-key");
+	assert.match(panel.section("绘图").querySelector(".foot").textContent, /已单独设置绘图密钥/);
 
 	panel.choose(panel.select("绘图", "服务商"), "");
 	assert.deepEqual(panel.labels("绘图"), ["服务商"]);

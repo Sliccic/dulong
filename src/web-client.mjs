@@ -247,11 +247,10 @@ export function client(boot) {
 	};
 
 	/** 密钥输入框：已保存的密钥只显示遮住的样子，留空表示不改；输入的内容在界面上用圆点遮住 */
-	const secretRow = (title, item) => {
-		const name = keyName(item);
+	const secretRow = (title, item, name = keyName(item), fallbackHint) => {
 		const info = view.secrets[name];
 		const clearing = Object.hasOwn(draft, name) && draft[name] === "";
-		let hint = keyOptional(item) ? "没有可以留空" : "必填";
+		let hint = fallbackHint ?? (keyOptional(item) ? "没有可以留空" : "必填");
 		if (info) hint = "已填写" + (info.hint ? " " + info.hint : "");
 		if (clearing) hint = "保存后会清除";
 		const input = h("input", {
@@ -270,15 +269,15 @@ export function client(boot) {
 	};
 
 	/** 「清除密钥」按钮：只在这把密钥已经保存、而且这次还没动它的时候出现 */
-	const clearKeyRow = (item, cardId) =>
-		view.secrets[keyName(item)] && !Object.hasOwn(draft, keyName(item))
+	const clearKeyRow = (item, cardId, name = keyName(item)) =>
+		view.secrets[name] && !Object.hasOwn(draft, name)
 			? actionRow(
 					button({
 						text: "清除密钥",
 						small: true,
 						danger: true,
 						onclick: () => {
-							draft[keyName(item)] = "";
+							draft[name] = "";
 							syncBar();
 							renderOne(cardId);
 						},
@@ -580,9 +579,14 @@ export function client(boot) {
 		const item = imageProvider();
 		const chat = provider();
 		const rows = [selectRow({ title: "服务商", name: "ImageProvider", options: providerOptions("ImageProvider", [{ value: "", label: "不画图" }]), after: renderPage })];
+		let ownKeyActive = false;
 		if (item) {
 			rows.push(textRow({ title: "模型", name: "ImageModel", placeholder: item.image.model || "必填", after: linkButton("选择", () => pickModel("image")) }));
-			if (item.id !== chat.id) rows.push(secretRow("密钥", item), clearKeyRow(item, "image"));
+			const shared = view.secrets[keyName(item)];
+			const sharedDraft = Object.hasOwn(draft, keyName(item)) ? draft[keyName(item)] : undefined;
+			const fallbackHint = sharedDraft ? "留空则共用上方所填密钥" : shared ? "留空则共用 " + item.label + " 密钥" + (shared.hint ? "（" + shared.hint + "）" : "") : keyOptional(item) ? "没有可以留空" : "单独填写，或先配 " + item.label + " 密钥";
+			rows.push(secretRow("密钥", item, "ImageKey", fallbackHint), clearKeyRow(item, "image", "ImageKey"));
+			ownKeyActive = Boolean((view.secrets.ImageKey && !Object.hasOwn(draft, "ImageKey")) || draft.ImageKey);
 			rows.push(areaRow({ value: ui.drawText, placeholder: "画什么，不填就画一只小企鹅", rows: 2, oninput: event => (ui.drawText = event.target.value) }));
 			rows.push(actionRow(button({ text: "画一张试试", primary: true, busy: ui.drawBusy, onclick: runDraw })));
 			if (ui.drawBusy) rows.push(wait("正在等待画图，最多 55 秒。"));
@@ -592,9 +596,9 @@ export function client(boot) {
 				rows.push(resultRow({ ok: result.ok, meta, body: result.ok ? "" : result.error, image: result.ok ? "data:" + result.mime + ";base64," + result.b64 : null }));
 			}
 		}
-		const same = item && item.id === chat.id ? "和对话用的是同一把密钥。\n" : "";
+		const same = ownKeyActive ? "已单独设置绘图密钥，不与对话/视觉共用。\n" : item && item.id === chat.id ? "留空时与对话共用同一把密钥；填了上面的密钥就单独使用。\n" : item ? "留空时共用 " + item.label + " 密钥；填了上面的密钥就单独使用。\n" : "";
 		const searching = item && searchExclusiveOn() ? "联网搜索打开着，这时不能画图。\n" : "";
-		return group("绘图", rows, item ? searching + same + "对话模型需要支持工具调用，才能自己决定要不要画图。\n图片要小于 9 MB。" : "选一家，就能让 Siri 画图。\n画图和对话用同一家的密钥。");
+		return group("绘图", rows, item ? searching + same + "对话模型需要支持工具调用，才能自己决定要不要画图。\n图片要小于 9 MB。" : "选一家，就能让 Siri 画图。\n支持单独设置绘图密钥，留空则共用对应服务商的密钥。");
 	};
 
 	// ---------- 联网搜索 ----------
