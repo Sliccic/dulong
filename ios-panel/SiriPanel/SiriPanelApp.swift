@@ -2,10 +2,11 @@ import SwiftUI
 
 @main
 struct SiriPanelApp: App {
+    @StateObject private var store = PanelStore()
+
     var body: some Scene {
         WindowGroup {
-            WebContainerView()
-                .background(Color(.systemBackground).ignoresSafeArea())
+            ContentView(store: store)
         }
     }
 }
