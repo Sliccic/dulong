@@ -11,7 +11,7 @@ enum ModelPickTarget: String, Identifiable {
 final class PanelStore: ObservableObject {
     @Published var view: PanelView?
     @Published var draft: [String: String] = [:]
-    @Published var loading = false
+    @Published var loading = true
     @Published var loadError: String?
     @Published var saving = false
     @Published var balanceBusy = false

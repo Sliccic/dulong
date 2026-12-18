@@ -52,7 +52,9 @@ actor PanelAPI {
         request.cachePolicy = .reloadIgnoringLocalCacheData
 
         let (_, response) = try await session.data(for: request)
-        let targetURL = delegate.capturedLocation ?? (response as? HTTPURLResponse)?.url
+        let http = response as? HTTPURLResponse
+        let headerLocation = http?.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0, relativeTo: entryURL)?.absoluteURL }
+        let targetURL = delegate.capturedLocation ?? headerLocation ?? http?.url
         guard let url = targetURL,
               url.path.hasPrefix("/siri-llm/"),
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),

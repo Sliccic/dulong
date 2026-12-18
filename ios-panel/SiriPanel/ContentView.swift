@@ -7,9 +7,6 @@ struct ContentView: View {
     var body: some View {
         ZStack(alignment: .top) {
             contentBody
-                .task {
-                    await store.loadInitial()
-                }
 
             if let toast = store.toastMessage {
                 Text(toast)
@@ -25,19 +22,17 @@ struct ContentView: View {
                     .zIndex(10)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .task {
+            await store.loadInitial()
+        }
         .animation(.easeInOut(duration: 0.2), value: store.toastMessage)
     }
 
     @ViewBuilder
     private var contentBody: some View {
-        if store.loading && store.view == nil {
-            VStack(spacing: 14) {
-                ProgressView()
-                Text("正在连接 Siri 大模型……")
-                    .foregroundColor(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let error = store.loadError, store.view == nil {
+        if let error = store.loadError, store.view == nil {
             VStack(spacing: 16) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 40))
@@ -92,6 +87,13 @@ struct ContentView: View {
                     unsavedBar
                 }
             }
+        } else {
+            VStack(spacing: 14) {
+                ProgressView()
+                Text("正在连接 Siri 大模型……")
+                    .foregroundColor(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
