@@ -3,6 +3,7 @@ import UIKit
 
 struct ModelTab: View {
     @ObservedObject var store: PanelStore
+    @Environment(\.colorScheme) private var scheme
 
     @State private var pickTarget: ModelPickTarget?
     @State private var showTemplates = false
@@ -10,57 +11,68 @@ struct ModelTab: View {
     @State private var deleteCandidateCid: String?
 
     var body: some View {
-        NavigationView {
-            Form {
+        ScrollView {
+            VStack(spacing: 12) {
                 if let v = store.view {
-                    chatSection(v)
-                    webSearchSection()
-                    testSection()
-                    imageSection(v)
-                }
-            }
-            .navigationTitle("模型")
-            .sheet(item: $pickTarget) { target in
-                ModelPickerSheet(store: store, target: target)
-            }
-            .sheet(isPresented: $showTemplates) {
-                TemplatePickerSheet(store: store)
-            }
-            .alert("删除这个自定义服务商？", isPresented: Binding(
-                get: { deleteCandidateCid != nil },
-                set: { if !$0 { deleteCandidateCid = nil } }
-            )) {
-                Button("取消", role: .cancel) {}
-                Button("删除", role: .destructive) {
-                    if let cid = deleteCandidateCid {
-                        store.deleteCustomProvider(cid: cid)
+                    chatCard(v)
+                    if let cap = store.searchCapability() {
+                        webSearchCard(cap)
                     }
+                    testCard()
+                    imageCard(v)
                 }
-            } message: {
-                Text("删除后会在点击「保存」时生效。")
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, store.hasUnsaved ? 76 : 24)
+            .frame(maxWidth: 740)
+            .frame(maxWidth: .infinity)
         }
-        .navigationViewStyle(.stack)
+        .sheet(item: $pickTarget) { target in
+            ModelPickerSheet(store: store, target: target)
+        }
+        .sheet(isPresented: $showTemplates) {
+            TemplatePickerSheet(store: store)
+        }
+        .alert("删除这个自定义服务商？", isPresented: Binding(
+            get: { deleteCandidateCid != nil },
+            set: { if !$0 { deleteCandidateCid = nil } }
+        )) {
+            Button("取消", role: .cancel) {}
+            Button("删除", role: .destructive) {
+                if let cid = deleteCandidateCid {
+                    store.deleteCustomProvider(cid: cid)
+                }
+            }
+        } message: {
+            Text("删除后会在点击「保存」时生效。")
+        }
     }
 
-    // MARK: - Chat Provider Section
+    // MARK: - Chat Model Card
 
-    @ViewBuilder
-    private func chatSection(_ v: PanelView) -> some View {
+    private func chatCard(_ v: PanelView) -> some View {
         let currentId = store.val("Provider")
         let customs = store.customProviders()
 
-        Section {
-            Picker("服务商", selection: Binding(
-                get: { currentId },
-                set: { newVal in
-                    if newVal == "__add__" {
-                        showTemplates = true
-                    } else {
-                        store.edit("Provider", newVal)
+        return GlassCard {
+            GlassCardHead(title: "对话模型")
+            GlassDivider()
+
+            pickerRow(
+                title: "服务商",
+                display: store.providerLabel(for: currentId),
+                selection: Binding(
+                    get: { currentId },
+                    set: { newVal in
+                        if newVal == "__add__" {
+                            showTemplates = true
+                        } else {
+                            store.edit("Provider", newVal)
+                        }
                     }
-                }
-            )) {
+                )
+            ) {
                 ForEach(v.providers) { p in
                     Text(p.label).tag(p.id)
                 }
@@ -83,10 +95,9 @@ struct ModelTab: View {
             } else if let builtin = v.providers.first(where: { $0.id == currentId }) {
                 builtinFields(builtin)
             }
-        } header: {
-            Text("对话模型")
-        } footer: {
-            Text("对话和视觉智能默认使用这里的服务商与密钥。")
+
+            GlassDivider()
+            GlassSectionFoot(text: "对话和视觉智能默认使用这里的服务商与密钥。")
         }
     }
 
@@ -94,42 +105,31 @@ struct ModelTab: View {
     private func builtinFields(_ p: ProviderInfo) -> some View {
         let mName = "\(p.arg)Model"
         let kName = "\(p.arg)Key"
-        HStack {
-            Text("模型")
-            TextField(p.model, text: binding(mName))
-                .multilineTextAlignment(.trailing)
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
-            Button("选择") { pickTarget = .chat }
-                .font(.subheadline)
+        GlassDivider()
+        textInputRow(title: "模型", name: mName, placeholder: p.model, trailingTitle: "选择") {
+            pickTarget = .chat
         }
+        GlassDivider()
         secretFieldRow(title: "密钥", name: kName, fallbackPlaceholder: "必填")
     }
 
     @ViewBuilder
     private func relayFields() -> some View {
-        HStack {
-            Text("地址")
-            TextField("https://example.com/v1", text: binding("RelayURL"))
-                .multilineTextAlignment(.trailing)
-                .keyboardType(.URL)
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
-        }
-        Picker("接口格式", selection: binding("RelayFormat", fallback: "openai")) {
+        GlassDivider()
+        textInputRow(title: "地址", name: "RelayURL", placeholder: "https://example.com/v1", keyboard: .URL)
+        GlassDivider()
+        let fmt = store.val("RelayFormat").isEmpty ? "openai" : store.val("RelayFormat")
+        let fmtLabel = fmt == "responses" ? "OpenAI Responses" : (fmt == "anthropic" ? "Claude 格式" : "OpenAI 兼容")
+        pickerRow(title: "接口格式", display: fmtLabel, selection: binding("RelayFormat", fallback: "openai")) {
             Text("OpenAI 兼容").tag("openai")
             Text("OpenAI Responses").tag("responses")
             Text("Claude 格式").tag("anthropic")
         }
-        HStack {
-            Text("模型")
-            TextField("必填", text: binding("RelayModel"))
-                .multilineTextAlignment(.trailing)
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
-            Button("选择") { pickTarget = .chat }
-                .font(.subheadline)
+        GlassDivider()
+        textInputRow(title: "模型", name: "RelayModel", placeholder: "必填", trailingTitle: "选择") {
+            pickTarget = .chat
         }
+        GlassDivider()
         secretFieldRow(title: "密钥", name: "RelayKey", fallbackPlaceholder: "没有可以留空")
     }
 
@@ -139,72 +139,85 @@ struct ModelTab: View {
         let format = store.val(f("Format")).isEmpty ? "openai" : store.val(f("Format"))
         let info = v.formats.first(where: { $0.id == format }) ?? v.formats[0]
 
-        HStack {
-            Text("名称")
-            TextField("给它起个名字", text: binding(f("Name")))
-                .multilineTextAlignment(.trailing)
-        }
-        Picker("接口格式", selection: binding(f("Format"), fallback: "openai")) {
+        GlassDivider()
+        textInputRow(title: "名称", name: f("Name"), placeholder: "给它起个名字")
+        GlassDivider()
+        pickerRow(title: "接口格式", display: info.label, selection: binding(f("Format"), fallback: "openai")) {
             ForEach(v.formats) { fmt in
                 Text(fmt.label).tag(fmt.id)
             }
         }
-        HStack {
-            Text("地址")
-            TextField(info.urlPlaceholder, text: binding(f("URL")))
-                .multilineTextAlignment(.trailing)
-                .keyboardType(.URL)
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
-        }
-        HStack {
-            Text(info.modelTitle)
-            TextField("必填", text: binding(f("Model")))
-                .multilineTextAlignment(.trailing)
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
-            if format != "azure" {
-                Button("选择") { pickTarget = .chat }
-                    .font(.subheadline)
-            }
-        }
+        GlassDivider()
+        textInputRow(title: "地址", name: f("URL"), placeholder: info.urlPlaceholder, keyboard: .URL)
+        GlassDivider()
+        textInputRow(
+            title: info.modelTitle,
+            name: f("Model"),
+            placeholder: "必填",
+            trailingTitle: format == "azure" ? nil : "选择",
+            trailingAction: format == "azure" ? nil : { pickTarget = .chat }
+        )
+        GlassDivider()
         secretFieldRow(title: "密钥", name: f("Key"), fallbackPlaceholder: "没有可以留空")
 
-        DisclosureGroup("高级选项", isExpanded: $advancedOpen) {
-            Picker("识图能力", selection: binding(f("Vision"), fallback: "auto")) {
+        GlassDivider()
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                advancedOpen.toggle()
+            }
+        } label: {
+            HStack {
+                Text("高级选项")
+                    .font(.system(size: 14.5))
+                    .foregroundColor(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.secondary)
+                    .rotationEffect(.degrees(advancedOpen ? 90 : 0))
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 46)
+        }
+        .buttonStyle(.plain)
+
+        if advancedOpen {
+            GlassDivider()
+            let vision = store.val(f("Vision")).isEmpty ? "auto" : store.val(f("Vision"))
+            let visionLabel = vision == "yes" ? "能识图" : (vision == "no" ? "不能识图" : "自动（按能识图处理）")
+            pickerRow(title: "识图能力", display: visionLabel, selection: binding(f("Vision"), fallback: "auto")) {
                 Text("自动（按能识图处理）").tag("auto")
                 Text("能识图").tag("yes")
                 Text("不能识图").tag("no")
             }
-            HStack {
-                Text("User-Agent")
-                TextField(v.defaults.userAgent, text: binding(f("UserAgent")))
-                    .multilineTextAlignment(.trailing)
-                    .autocapitalization(.none)
-                    .disableAutocorrection(true)
-            }
+
+            GlassDivider()
+            textInputRow(title: "User-Agent", name: f("UserAgent"), placeholder: v.defaults.userAgent)
+
+            GlassDivider()
             VStack(alignment: .leading, spacing: 6) {
                 Text("额外请求头（一行一个 名称: 值）")
-                    .font(.caption)
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(.secondary)
-                TextEditor(text: binding(f("Headers")))
-                    .frame(minHeight: 68)
-                    .font(.system(.footnote, design: .monospaced))
-                    .autocapitalization(.none)
-                    .disableAutocorrection(true)
+                glassTextArea(text: binding(f("Headers")), placeholder: "HTTP-Referer: https://example.com\nX-Title: Siri", minHeight: 72)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
+            GlassDivider()
             VStack(alignment: .leading, spacing: 6) {
                 Text("额外请求体参数（JSON 对象）")
-                    .font(.caption)
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(.secondary)
-                TextEditor(text: binding(f("Body")))
-                    .frame(minHeight: 68)
-                    .font(.system(.footnote, design: .monospaced))
-                    .autocapitalization(.none)
-                    .disableAutocorrection(true)
+                glassTextArea(text: binding(f("Body")), placeholder: "{\"enable_thinking\": false}", minHeight: 72)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
             if format == "openai" || format == "azure" {
-                Picker("回答长度字段", selection: binding(f("TokensField"))) {
+                GlassDivider()
+                let tf = store.val(f("TokensField"))
+                pickerRow(title: "回答长度字段", display: tf.isEmpty ? "默认（max_tokens）" : tf, selection: binding(f("TokensField"))) {
                     Text("默认（max_tokens）").tag("")
                     Text("max_tokens").tag("max_tokens")
                     Text("max_completion_tokens").tag("max_completion_tokens")
@@ -212,89 +225,104 @@ struct ModelTab: View {
             }
         }
 
-        Button("删除此服务商", role: .destructive) {
-            deleteCandidateCid = cid
+        GlassDivider()
+        HStack {
+            GlassSecondaryButton(title: "删除此服务商", danger: true, small: true) {
+                deleteCandidateCid = cid
+            }
+            Spacer()
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
-    // MARK: - Web Search Section
+    // MARK: - Web Search Card
 
-    @ViewBuilder
-    private func webSearchSection() -> some View {
-        if let cap = store.searchCapability() {
-            Section {
-                Toggle("联网搜索", isOn: Binding(
+    private func webSearchCard(_ cap: (hint: String, exclusive: Bool)) -> some View {
+        let extra = cap.exclusive ? "；开启期间不会调用画图工具。" : "；可与画图同时使用。"
+        return GlassCard {
+            HStack {
+                Text("联网搜索")
+                    .font(.system(size: 14.5))
+                Spacer()
+                Toggle("", isOn: Binding(
                     get: { store.val("WebSearch") == "1" },
                     set: { store.edit("WebSearch", $0 ? "1" : "0") }
                 ))
-            } header: {
-                Text("联网搜索")
-            } footer: {
-                let extra = cap.exclusive ? "；开启期间不会调用画图工具。" : "；可与画图同时使用。"
-                Text("\(cap.hint)\(extra)")
+                .labelsHidden()
             }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            GlassDivider()
+            GlassSectionFoot(text: "\(cap.hint)\(extra)")
         }
     }
 
-    // MARK: - Test Section
+    // MARK: - Test Card
 
-    private func testSection() -> some View {
-        Section {
-            TextField("问点什么，不填就问「只回复：pong」", text: $store.testPrompt)
-            Button {
-                Task { await store.runTest() }
-            } label: {
-                HStack {
-                    Text(store.testBusy ? "正在测试……" : "发送测试")
-                    if store.testBusy {
-                        Spacer()
-                        ProgressView()
-                    }
+    private func testCard() -> some View {
+        GlassCard {
+            GlassCardHead(title: "测试连接", hint: "直接试用上方未保存的设置。")
+            GlassDivider()
+            VStack(spacing: 10) {
+                glassTextArea(text: $store.testPrompt, placeholder: "问点什么，不填就问「只回复：pong」", minHeight: 54)
+                GlassPrimaryButton(title: "发送测试", busy: store.testBusy) {
+                    Task { await store.runTest() }
                 }
             }
-            .disabled(store.testBusy)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
 
-            if let res = store.testResult {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(res.ok ? "成功" : "失败")
-                            .fontWeight(.semibold)
-                            .foregroundColor(res.ok ? .green : .red)
-                        if let ms = res.ms {
-                            Text(String(format: "%.1f 秒", Double(ms) / 1000.0))
-                                .foregroundColor(.secondary)
-                        }
-                        if let label = res.label, let model = res.model {
-                            Text("· \(label) · \(model)")
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    .font(.caption)
+            if store.testBusy {
+                GlassDivider()
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("正在等待模型回答，最多 50 秒。")
+                        .font(.system(size: 13.5))
+                        .foregroundColor(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            } else if let res = store.testResult {
+                GlassDivider()
+                let meta = [
+                    res.ok ? "成功" : "失败",
+                    res.ms.map { String(format: "%.1f 秒", Double($0) / 1000.0) } ?? "",
+                    (res.label != nil && res.model != nil) ? "\(res.label!) · \(res.model!)" : ""
+                ].filter { !$0.isEmpty }.joined(separator: " · ")
 
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(meta)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(res.ok ? ThemePalette.goodFg(scheme) : ThemePalette.badFg(scheme))
                     Text(res.ok ? (res.reply ?? "") : (res.error ?? "测试失败"))
-                        .font(.subheadline)
-                        .foregroundColor(res.ok ? .primary : .red)
+                        .font(.system(size: 14))
+                        .foregroundColor(res.ok ? .primary : ThemePalette.badFg(scheme))
                 }
-                .padding(.vertical, 4)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-        } header: {
-            Text("测试连接")
-        } footer: {
-            Text("直接试用上方未保存的设置。")
+            GlassDivider()
+            GlassSectionFoot(text: "会带上 Siri 对话的系统提示词。")
         }
     }
 
-    // MARK: - Image Section
+    // MARK: - Image Card
 
-    @ViewBuilder
-    private func imageSection(_ v: PanelView) -> some View {
+    private func imageCard(_ v: PanelView) -> some View {
         let imgId = store.val("ImageProvider")
         let chatId = store.val("Provider")
         let customs = store.customProviders().filter { $0.supportsImage }
         let imageBuiltins = v.providers.filter { $0.image != nil }
+        let displayProvider = imgId.isEmpty ? "不画图" : store.providerLabel(for: imgId)
+        let ownKeyActive = (store.secretInfo("ImageKey") != nil && store.draft["ImageKey"] == nil) || !(store.draft["ImageKey"] ?? "").isEmpty
 
-        Section {
-            Picker("服务商", selection: binding("ImageProvider")) {
+        return GlassCard {
+            GlassCardHead(title: "绘图")
+            GlassDivider()
+
+            pickerRow(title: "服务商", display: displayProvider, selection: binding("ImageProvider")) {
                 Text("不画图").tag("")
                 ForEach(imageBuiltins) { p in
                     Text(p.label).tag(p.id)
@@ -309,16 +337,12 @@ struct ModelTab: View {
 
             if !imgId.isEmpty {
                 let defaultModel = v.providers.first(where: { $0.id == imgId })?.image?.model ?? ""
-                HStack {
-                    Text("模型")
-                    TextField(defaultModel.isEmpty ? "必填" : defaultModel, text: binding("ImageModel"))
-                        .multilineTextAlignment(.trailing)
-                        .autocapitalization(.none)
-                        .disableAutocorrection(true)
-                    Button("选择") { pickTarget = .image }
-                        .font(.subheadline)
+                GlassDivider()
+                textInputRow(title: "模型", name: "ImageModel", placeholder: defaultModel.isEmpty ? "必填" : defaultModel, trailingTitle: "选择") {
+                    pickTarget = .image
                 }
 
+                GlassDivider()
                 let sharedKeyName = store.keyName(for: imgId)
                 let sharedInfo = sharedKeyName.flatMap { store.secretInfo($0) }
                 let sharedDraft = sharedKeyName.flatMap { store.draft[$0] }
@@ -334,29 +358,33 @@ struct ModelTab: View {
                 }()
                 secretFieldRow(title: "密钥", name: "ImageKey", fallbackPlaceholder: imgFallback)
 
-                TextField("画什么，不填就画一只小企鹅", text: $store.drawPrompt)
-
-                Button {
-                    Task { await store.runDraw() }
-                } label: {
-                    HStack {
-                        Text(store.drawBusy ? "正在等待画图（最多 55 秒）……" : "画一张试试")
-                        if store.drawBusy {
-                            Spacer()
-                            ProgressView()
-                        }
+                GlassDivider()
+                VStack(spacing: 10) {
+                    glassTextArea(text: $store.drawPrompt, placeholder: "画什么，不填就画一只小企鹅", minHeight: 54)
+                    GlassPrimaryButton(title: "画一张试试", busy: store.drawBusy) {
+                        Task { await store.runDraw() }
                     }
                 }
-                .disabled(store.drawBusy)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
 
-                if let res = store.drawResult {
+                if store.drawBusy {
+                    GlassDivider()
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("正在等待画图，最多 55 秒。")
+                            .font(.system(size: 13.5))
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                } else if let res = store.drawResult {
+                    GlassDivider()
                     drawResultView(res)
                 }
             }
-        } header: {
-            Text("绘图")
-        } footer: {
-            let ownKeyActive = (store.secretInfo("ImageKey") != nil && store.draft["ImageKey"] == nil) || !(store.draft["ImageKey"] ?? "").isEmpty
+
+            GlassDivider()
             let keyNote: String = {
                 if imgId.isEmpty { return "选一家，就能让 Siri 画图；支持单独设置绘图密钥。" }
                 if ownKeyActive { return "已单独设置绘图密钥，不与对话/视觉共用。" }
@@ -364,47 +392,43 @@ struct ModelTab: View {
                 return "留空时共用 \(store.providerLabel(for: imgId)) 密钥；填了上面的密钥就单独使用。"
             }()
             let searchNote = (!imgId.isEmpty && store.searchExclusiveOn()) ? "联网搜索打开着，这时不能画图。\n" : ""
-            Text("\(searchNote)\(keyNote)\n图片要小于 9 MB。")
+            GlassSectionFoot(text: "\(searchNote)\(keyNote)\n对话模型需要支持工具调用，才能自己决定要不要画图。\n图片要小于 9 MB。")
         }
     }
 
     @ViewBuilder
     private func drawResultView(_ res: DrawResponse) -> some View {
+        let meta = [
+            res.ok ? "成功" : "失败",
+            res.ms.map { String(format: "%.1f 秒", Double($0) / 1000.0) } ?? "",
+            (res.label != nil && res.model != nil) ? "\(res.label!) · \(res.model!)" : "",
+            (res.ok && res.width != nil && res.height != nil && res.size != nil)
+                ? "\(res.width!)×\(res.height!) · \(Int((Double(res.size!) / 1024.0).rounded())) KB"
+                : ""
+        ].filter { !$0.isEmpty }.joined(separator: " · ")
+
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(res.ok ? "成功" : "失败")
-                    .fontWeight(.semibold)
-                    .foregroundColor(res.ok ? .green : .red)
-                if let ms = res.ms {
-                    Text(String(format: "%.1f 秒", Double(ms) / 1000.0))
-                        .foregroundColor(.secondary)
-                }
-                if let label = res.label, let model = res.model {
-                    Text("· \(label) · \(model)")
-                        .foregroundColor(.secondary)
-                }
-                if res.ok, let w = res.width, let h = res.height, let size = res.size {
-                    Text("· \(w)×\(h) · \(Int((Double(size) / 1024.0).rounded())) KB")
-                        .foregroundColor(.secondary)
-                }
-            }
-            .font(.caption)
+            Text(meta)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(res.ok ? ThemePalette.goodFg(scheme) : ThemePalette.badFg(scheme))
 
             if res.ok, let b64 = res.b64, let data = Data(base64Encoded: b64), let uiImage = UIImage(data: data) {
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFit()
-                    .cornerRadius(10)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             } else if let err = res.error {
                 Text(err)
-                    .font(.subheadline)
-                    .foregroundColor(.red)
+                    .font(.system(size: 14))
+                    .foregroundColor(ThemePalette.badFg(scheme))
             }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - Helpers
+    // MARK: - Glass Row Helpers
 
     private func binding(_ name: String, fallback: String = "") -> Binding<String> {
         Binding(
@@ -414,6 +438,50 @@ struct ModelTab: View {
             },
             set: { store.edit(name, $0) }
         )
+    }
+
+    private func pickerRow<Content: View>(title: String, display: String, selection: Binding<String>, @ViewBuilder options: () -> Content) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 14.5))
+                .frame(width: 84, alignment: .leading)
+            Spacer()
+            Picker("", selection: selection) {
+                options()
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .accentColor(.primary)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+    }
+
+    private func textInputRow(
+        title: String,
+        name: String,
+        placeholder: String,
+        keyboard: UIKeyboardType = .default,
+        trailingTitle: String? = nil,
+        trailingAction: (() -> Void)? = nil
+    ) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 14.5))
+                .frame(width: 84, alignment: .leading)
+            TextField(placeholder, text: binding(name))
+                .font(.system(size: 15.5))
+                .keyboardType(keyboard)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+            if let tTitle = trailingTitle, let tAction = trailingAction {
+                Button(tTitle, action: tAction)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(ThemePalette.link(scheme))
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
     }
 
     @ViewBuilder
@@ -428,23 +496,59 @@ struct ModelTab: View {
             return fallbackPlaceholder
         }()
 
-        HStack {
+        HStack(spacing: 8) {
             Text(title)
+                .font(.system(size: 14.5))
+                .frame(width: 84, alignment: .leading)
             SecureField(placeholder, text: Binding(
                 get: { store.draft[name] ?? "" },
                 set: { store.edit(name, $0) }
             ))
-            .multilineTextAlignment(.trailing)
+            .font(.system(size: 15.5))
             .autocapitalization(.none)
             .disableAutocorrection(true)
         }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
 
         if savedInfo != nil && store.draft[name] == nil {
-            Button("清除密钥", role: .destructive) {
-                store.clearSecret(name)
+            GlassDivider()
+            HStack {
+                GlassSecondaryButton(title: "清除密钥", danger: true, small: true) {
+                    store.clearSecret(name)
+                }
+                Spacer()
             }
-            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
+    }
+
+    private func glassTextArea(text: Binding<String>, placeholder: String, minHeight: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            if text.wrappedValue.isEmpty {
+                Text(placeholder)
+                    .font(.system(size: 15))
+                    .foregroundColor(Color(.placeholderText))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+            }
+            TextEditor(text: text)
+                .font(.system(size: 15))
+                .frame(minHeight: minHeight)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .hideEditorBackground()
+                .onAppear {
+                    UITextView.appearance().backgroundColor = .clear
+                }
+        }
+        .background(ThemePalette.fieldBg(scheme))
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(ThemePalette.line(scheme), lineWidth: 0.8)
+        )
     }
 }
 

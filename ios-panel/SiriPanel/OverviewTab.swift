@@ -3,245 +3,394 @@ import SwiftUI
 struct OverviewTab: View {
     @ObservedObject var store: PanelStore
     let onJumpToModels: () -> Void
+    let onJumpToTakeover: () -> Void
 
+    @Environment(\.colorScheme) private var scheme
     @State private var confirmClearStats = false
 
     var body: some View {
-        NavigationView {
-            List {
+        ScrollView {
+            VStack(spacing: 12) {
                 if let v = store.view {
-                    statusSection(v)
-                    statsSection(v)
-                    takeoverSection(v)
-                    historySection(v)
+                    heroCard(v)
+                    statsCard(v)
+                    takeoverCard(v)
+                    historyCard(v)
                 }
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle("Siri 大模型")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    let badge = store.overallStatusBadge()
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(badge.color)
-                            .frame(width: 8, height: 8)
-                        Text(badge.text)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundColor(badge.color)
-                    }
-                }
-            }
-            .refreshable {
-                await store.reloadAll()
-            }
-            .alert("清除统计与最近请求？", isPresented: $confirmClearStats) {
-                Button("取消", role: .cancel) {}
-                Button("清除", role: .destructive) {
-                    Task { await store.clearStats() }
-                }
-            } message: {
-                Text("不会影响已保存的模型与提示词设置。")
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, store.hasUnsaved ? 76 : 24)
+            .frame(maxWidth: 740)
+            .frame(maxWidth: .infinity)
         }
-        .navigationViewStyle(.stack)
+        .refreshable {
+            await store.reloadAll()
+        }
+        .alert("清除统计与最近请求？", isPresented: $confirmClearStats) {
+            Button("取消", role: .cancel) {}
+            Button("清除", role: .destructive) {
+                Task { await store.clearStats() }
+            }
+        } message: {
+            Text("不会影响已保存的模型与提示词设置。")
+        }
     }
 
-    private func statusSection(_ v: PanelView) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(v.config.label ?? "未选择")
-                        .font(.headline)
-                    Spacer()
-                    Text(v.config.ok ? "已就绪" : "配置有误")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(v.config.ok ? .green : .red)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background((v.config.ok ? Color.green : Color.red).opacity(0.14))
-                        .clipShape(Capsule())
-                }
-                if let model = v.config.model, !model.isEmpty {
-                    Text(model)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                if let err = v.config.error, !err.isEmpty {
-                    Text(err)
-                        .font(.subheadline)
-                        .foregroundColor(.red)
-                }
+    // MARK: - Hero Card
+
+    private func heroCard(_ v: PanelView) -> some View {
+        let providerId = store.saved("Provider").isEmpty ? (v.providers.first?.id ?? "grok") : store.saved("Provider")
+        let keyField = store.keyName(for: providerId)
+        let savedSecret = keyField.flatMap { store.secretInfo($0) }
+        let isOptional = providerId == "relay" || providerId.hasPrefix("custom:")
+        let keyDisplay: String = {
+            if let info = savedSecret {
+                return info.hint.isEmpty ? "已填写" : "已填写 \(info.hint)"
             }
-            .padding(.vertical, 2)
+            if providerId == "relay" { return "未填写（中转可以不填）" }
+            if providerId.hasPrefix("custom:") { return "未填写（可以不填）" }
+            return "未填写"
+        }()
+
+        return GlassCard {
+            HStack(spacing: 13) {
+                GlassChip(systemName: heroIcon(providerId), size: 44, cornerRadius: 10.5, tone: v.config.ok ? .accent : .bad)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(v.config.label ?? "还没选好服务商")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.secondary)
+                    Text((v.config.model?.isEmpty == false ? v.config.model! : "没有模型"))
+                        .font(.system(size: 18.5, weight: .semibold))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                StatusBadge(text: v.config.ok ? "已就绪" : "未配置", tone: v.config.ok ? .good : .bad)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 15)
+
+            if !v.config.ok, let err = v.config.error, !err.isEmpty {
+                GlassDivider()
+                HStack(alignment: .top, spacing: 9) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 15))
+                        .foregroundColor(ThemePalette.badFg(scheme))
+                        .padding(.top, 2)
+                    Text(err)
+                        .font(.system(size: 13.5))
+                        .foregroundColor(ThemePalette.badFg(scheme))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ThemePalette.badBg(scheme))
+            }
+
+            if !providerId.isEmpty {
+                GlassDivider()
+                GlassKeyValueRow(
+                    label: "密钥",
+                    value: keyDisplay,
+                    tone: (savedSecret != nil || isOptional) ? .neutral : .bad
+                )
+            }
 
             if v.status.balanceSupported {
-                HStack {
+                GlassDivider()
+                HStack(spacing: 12) {
                     Text("余额")
+                        .font(.system(size: 14.5))
                     Spacer()
                     if store.balanceBusy {
-                        ProgressView()
-                            .padding(.trailing, 6)
+                        Text("查询中……")
+                            .font(.system(size: 14.5))
+                            .foregroundColor(.secondary)
                     } else {
                         Text(v.status.balance ?? "查不到")
-                            .fontWeight(.semibold)
+                            .font(.system(size: 14.5, weight: .semibold))
                             .foregroundColor(v.status.balance == nil ? .secondary : .primary)
                     }
                     Button("刷新") {
                         Task { await store.refreshBalance() }
                     }
-                    .font(.subheadline)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(ThemePalette.link(scheme))
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 46)
+            }
+
+            GlassDivider()
+            GlassKeyValueRow(label: "设置页账号名", value: v.status.accountName)
+
+            GlassDivider()
+            if let img = v.config.image {
+                GlassKeyValueRow(
+                    label: "绘图",
+                    value: img.ok ? "\(img.label ?? "") · \(img.model ?? "")" : (img.error ?? "配置有误"),
+                    tone: img.ok ? .neutral : .bad
+                )
+            } else {
+                GlassKeyValueRow(label: "绘图", value: "未启用")
+            }
+
+            if !v.status.test.isEmpty {
+                GlassDivider()
+                GlassKeyValueRow(
+                    label: "最近测试",
+                    value: v.status.test,
+                    tone: v.status.testOk == true ? .good : .bad
+                )
+            }
+
+            GlassDivider()
+            HStack(spacing: 10) {
+                GlassPrimaryButton(title: "测试连接", busy: store.testBusy) {
+                    Task { await store.runTest() }
+                }
+                GlassSecondaryButton(title: "模型设置") {
+                    onJumpToModels()
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
 
-            HStack {
-                Text("设置页账号名")
-                Spacer()
-                Text(v.status.accountName)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-            }
-
-            HStack {
-                Text("绘图")
-                Spacer()
-                if let img = v.config.image {
-                    if img.ok {
-                        Text("\(img.label ?? "") · \(img.model ?? "")")
-                            .foregroundColor(.secondary)
-                    } else {
-                        Text(img.error ?? "配置有误")
-                            .foregroundColor(.red)
-                    }
-                } else {
-                    Text("未启用")
+            if store.testBusy {
+                GlassDivider()
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("正在等待模型回答，最多 50 秒。")
+                        .font(.system(size: 13.5))
                         .foregroundColor(.secondary)
                 }
-            }
-
-            HStack {
-                Text("最近测试")
-                Spacer()
-                Text(v.status.test.isEmpty ? "还没有测试过" : v.status.test)
-                    .foregroundColor(v.status.testOk == false ? .red : .secondary)
-            }
-
-            Button {
-                onJumpToModels()
-            } label: {
-                HStack {
-                    Text("测试连接 / 模型设置")
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-        } header: {
-            Text("当前状态")
-        }
-    }
-
-    private func statsSection(_ v: PanelView) -> some View {
-        Section("数据") {
-            HStack {
-                statTile(title: "成功率", value: v.stats.rate.map { "\($0)%" } ?? "—", detail: v.stats.total > 0 ? "成功 \(v.stats.ok) · 失败 \(v.stats.fail)" : "暂无请求")
-                Divider()
-                statTile(title: "余额", value: v.status.balance ?? "—", detail: v.status.balanceSupported ? "下拉或点上方刷新" : "这家服务商查不了")
-            }
-            HStack {
-                statTile(title: "总请求", value: "\(v.stats.total)", detail: v.stats.passed > 0 ? "原样放行 \(v.stats.passed) 次" : "全部由脚本处理")
-                Divider()
-                statTile(title: "平均耗时", value: v.stats.average.isEmpty ? "—" : v.stats.average, detail: "最近成功的请求")
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            } else if let res = store.testResult {
+                GlassDivider()
+                testResultBlock(res)
             }
         }
     }
 
-    private func statTile(title: String, value: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func testResultBlock(_ res: TestResponse) -> some View {
+        let metaParts: [String] = [
+            res.ok ? "成功" : "失败",
+            res.ms.map { String(format: "%.1f 秒", Double($0) / 1000.0) } ?? "",
+            (res.label != nil && res.model != nil) ? "\(res.label!) · \(res.model!)" : ""
+        ].filter { !$0.isEmpty }
+
+        return VStack(alignment: .leading, spacing: 5) {
+            Text(metaParts.joined(separator: " · "))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(res.ok ? ThemePalette.goodFg(scheme) : ThemePalette.badFg(scheme))
+            Text(res.ok ? (res.reply?.isEmpty == false ? res.reply! : "（模型没有返回内容）") : (res.error ?? "测试失败"))
+                .font(.system(size: 14))
+                .foregroundColor(res.ok ? .primary : ThemePalette.badFg(scheme))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Stats Card
+
+    private func statsCard(_ v: PanelView) -> some View {
+        let rate = v.stats.rate
+        return GlassCard {
+            GlassCardHead(title: "数据")
+            GlassDivider()
+
+            HStack(spacing: 0) {
+                statTile(
+                    title: "成功率",
+                    value: rate.map { "\($0)%" } ?? "—",
+                    sub: v.stats.total > 0 ? "成功 \(v.stats.ok) 次 · 失败 \(v.stats.fail) 次" : "还没有请求",
+                    meterValue: rate
+                )
+                Rectangle()
+                    .fill(ThemePalette.line(scheme))
+                    .frame(width: 0.5)
+                statTile(
+                    title: "请求",
+                    value: "\(v.stats.total)",
+                    sub: "原样交给千问 \(v.stats.passed) 次"
+                )
+            }
+
+            GlassDivider()
+
+            HStack(spacing: 0) {
+                statTile(
+                    title: "余额",
+                    value: v.status.balance ?? "—",
+                    sub: v.status.balanceSupported ? "在上面可以刷新" : "这家服务商查不了"
+                )
+                Rectangle()
+                    .fill(ThemePalette.line(scheme))
+                    .frame(width: 0.5)
+                statTile(
+                    title: "平均耗时",
+                    value: v.stats.average.isEmpty ? "—" : v.stats.average,
+                    sub: "最近成功的请求"
+                )
+            }
+        }
+    }
+
+    private func statTile(title: String, value: String, sub: String, meterValue: Int? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.caption)
+                .font(.system(size: 12))
                 .foregroundColor(.secondary)
             Text(value)
-                .font(.title3.weight(.semibold))
-            Text(detail)
-                .font(.caption2)
+                .font(.system(size: 19.5, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+
+            if let pct = meterValue {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(ThemePalette.line(scheme))
+                        Capsule()
+                            .fill(meterColor(pct))
+                            .frame(width: max(4, geo.size.width * CGFloat(min(100, max(0, pct))) / 100.0))
+                    }
+                }
+                .frame(height: 5)
+                .padding(.vertical, 3)
+            }
+
+            Text(sub)
+                .font(.system(size: 11.5))
                 .foregroundColor(.secondary)
+                .lineLimit(2)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 4)
     }
 
-    private func takeoverSection(_ v: PanelView) -> some View {
-        Section("接管状态") {
+    private func meterColor(_ pct: Int) -> Color {
+        if pct >= 90 { return Color(red: 36/255, green: 138/255, blue: 61/255) }
+        if pct >= 60 { return Color(red: 201/255, green: 52/255, blue: 0/255) }
+        return Color(red: 215/255, green: 0/255, blue: 21/255)
+    }
+
+    // MARK: - Takeover Card
+
+    private func takeoverCard(_ v: PanelView) -> some View {
+        GlassCard {
+            GlassCardHead(title: "接管状态", trailingTitle: "管理") {
+                onJumpToTakeover()
+            }
             ForEach(v.features) { item in
-                HStack {
+                GlassDivider()
+                HStack(spacing: 12) {
+                    GlassChip(
+                        systemName: featureIcon(item.id),
+                        tone: item.enabled ? .neutral : .neutral
+                    )
+                    .opacity(item.enabled ? 1 : 0.5)
+
                     Text(item.name)
+                        .font(.system(size: 14.5))
                     Spacer()
-                    Text(item.enabled ? "已开启" : "已关闭")
-                        .font(.subheadline)
-                        .foregroundColor(item.enabled ? .green : .secondary)
+                    StatusBadge(text: item.enabled ? "已开启" : "已关闭", tone: item.enabled ? .good : .neutral)
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 48)
+            }
+        }
+    }
+
+    // MARK: - History Card
+
+    private func historyCard(_ v: PanelView) -> some View {
+        let items = Array(v.history.prefix(8))
+        return GlassCard {
+            GlassCardHead(
+                title: "最近请求",
+                hint: items.isEmpty ? nil : "最近 \(items.count) 条",
+                trailingTitle: items.isEmpty ? nil : "清除",
+                trailingAction: items.isEmpty ? nil : { confirmClearStats = true }
+            )
+
+            if items.isEmpty {
+                GlassDivider()
+                VStack(spacing: 4) {
+                    Text("还没有请求")
+                        .font(.system(size: 14, weight: .medium))
+                    Text("用 Siri、写作工具或视觉智能问一次，这里就会有记录。")
+                        .font(.system(size: 13.5))
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity)
+            } else {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, entry in
+                    GlassDivider()
+                    historyRow(entry)
                 }
             }
         }
     }
 
-    private func historySection(_ v: PanelView) -> some View {
-        Section {
-            if v.history.isEmpty {
-                Text("还没有请求记录")
-                    .foregroundColor(.secondary)
-            } else {
-                ForEach(Array(v.history.prefix(8).enumerated()), id: \.offset) { _, entry in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(featureDisplay(entry))
-                                .font(.subheadline.weight(.medium))
-                            Spacer()
-                            if entry.pass {
-                                Text("放行")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(.secondary)
-                            } else {
-                                Text(entry.ok ? "成功" : "失败")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(entry.ok ? .green : .red)
-                            }
-                        }
-                        HStack(spacing: 6) {
-                            Text(entry.when)
-                            if !entry.seconds.isEmpty {
-                                Text("· \(entry.seconds)")
-                            }
-                            if entry.chars > 0 {
-                                Text("· \(entry.chars) 字")
-                            }
-                            if !entry.model.isEmpty {
-                                Text("· \(entry.model)")
-                            }
-                        }
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+    private func historyRow(_ entry: HistoryEntry) -> some View {
+        let tone: StatusBadge.Tone = entry.pass ? .neutral : (entry.ok ? .good : .bad)
+        let detail: [String] = entry.pass
+            ? [entry.when, "原样交给千问"]
+            : [entry.when, entry.seconds, entry.chars > 0 ? "\(entry.chars) 字" : "", entry.model].filter { !$0.isEmpty }
 
-                        if !entry.ok && !entry.pass && !entry.error.isEmpty {
-                            Text(entry.error)
-                                .font(.caption)
-                                .foregroundColor(.red)
-                        }
-                    }
-                    .padding(.vertical, 2)
+        return HStack(alignment: .top, spacing: 12) {
+            GlassChip(systemName: featureIcon(entry.feature), tone: tone)
+                .padding(.top, 1)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(featureDisplay(entry))
+                    .font(.system(size: 14, weight: .medium))
+                Text(detail.joined(separator: " · "))
+                    .font(.system(size: 12))
+                    .foregroundColor(.secondary)
+                if !entry.ok && !entry.pass && !entry.error.isEmpty {
+                    Text(entry.error)
+                        .font(.system(size: 12))
+                        .foregroundColor(ThemePalette.badFg(scheme))
+                        .padding(.top, 1)
                 }
             }
-        } header: {
-            HStack {
-                Text("最近请求")
-                Spacer()
-                if !v.history.isEmpty {
-                    Button("清除") {
-                        confirmClearStats = true
-                    }
-                    .font(.caption)
-                }
-            }
+
+            Spacer(minLength: 8)
+
+            StatusBadge(text: entry.pass ? "放行" : (entry.ok ? "成功" : "失败"), tone: tone)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private func heroIcon(_ providerId: String) -> String {
+        switch providerId {
+        case "grok": return "sparkles"
+        case "claude": return "bubble.left.and.bubble.right"
+        case "openai": return "cpu"
+        case "gemini": return "wand.and.stars"
+        case "deepseek": return "magnifyingglass"
+        default: return "server.rack"
+        }
+    }
+
+    private func featureIcon(_ id: String) -> String {
+        switch id {
+        case "vision": return "eye"
+        case "compose": return "pencil.line"
+        case "account": return "person"
+        default: return "message"
         }
     }
 
