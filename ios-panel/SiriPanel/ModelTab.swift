@@ -5,8 +5,6 @@ struct ModelTab: View {
     @ObservedObject var store: PanelStore
     @Environment(\.colorScheme) private var scheme
 
-    @State private var pickTarget: ModelPickTarget?
-    @State private var showTemplates = false
     @State private var advancedOpen = false
     @State private var deleteCandidateCid: String?
 
@@ -27,12 +25,6 @@ struct ModelTab: View {
             .padding(.bottom, store.hasUnsaved ? 76 : 24)
             .frame(maxWidth: 740)
             .frame(maxWidth: .infinity)
-        }
-        .sheet(item: $pickTarget) { target in
-            ModelPickerSheet(store: store, target: target)
-        }
-        .sheet(isPresented: $showTemplates) {
-            TemplatePickerSheet(store: store)
         }
         .alert("删除这个自定义服务商？", isPresented: Binding(
             get: { deleteCandidateCid != nil },
@@ -66,7 +58,9 @@ struct ModelTab: View {
                     get: { currentId },
                     set: { newVal in
                         if newVal == "__add__" {
-                            showTemplates = true
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                store.activeSheet = .templatePicker
+                            }
                         } else {
                             store.edit("Provider", newVal)
                         }
@@ -107,7 +101,9 @@ struct ModelTab: View {
         let kName = "\(p.arg)Key"
         GlassDivider()
         textInputRow(title: "模型", name: mName, placeholder: p.model, trailingTitle: "选择") {
-            pickTarget = .chat
+            withAnimation(.easeOut(duration: 0.2)) {
+                store.activeSheet = .modelPicker(.chat)
+            }
         }
         GlassDivider()
         secretFieldRow(title: "密钥", name: kName, fallbackPlaceholder: "必填")
@@ -118,16 +114,24 @@ struct ModelTab: View {
         GlassDivider()
         textInputRow(title: "地址", name: "RelayURL", placeholder: "https://example.com/v1", keyboard: .URL)
         GlassDivider()
-        let fmt = store.val("RelayFormat").isEmpty ? "openai" : store.val("RelayFormat")
-        let fmtLabel = fmt == "responses" ? "OpenAI Responses" : (fmt == "anthropic" ? "Claude 格式" : "OpenAI 兼容")
-        pickerRow(title: "接口格式", display: fmtLabel, selection: binding("RelayFormat", fallback: "openai")) {
-            Text("OpenAI 兼容").tag("openai")
-            Text("OpenAI Responses").tag("responses")
-            Text("Claude 格式").tag("anthropic")
+        HStack(spacing: 8) {
+            Text("接口格式")
+                .font(.system(size: 14.5))
+                .frame(width: 84, alignment: .leading)
+            Picker("接口格式", selection: binding("RelayFormat", fallback: "openai")) {
+                Text("OpenAI").tag("openai")
+                Text("Responses").tag("responses")
+                Text("Claude").tag("anthropic")
+            }
+            .pickerStyle(.segmented)
         }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
         GlassDivider()
         textInputRow(title: "模型", name: "RelayModel", placeholder: "必填", trailingTitle: "选择") {
-            pickTarget = .chat
+            withAnimation(.easeOut(duration: 0.2)) {
+                store.activeSheet = .modelPicker(.chat)
+            }
         }
         GlassDivider()
         secretFieldRow(title: "密钥", name: "RelayKey", fallbackPlaceholder: "没有可以留空")
@@ -155,7 +159,11 @@ struct ModelTab: View {
             name: f("Model"),
             placeholder: "必填",
             trailingTitle: format == "azure" ? nil : "选择",
-            trailingAction: format == "azure" ? nil : { pickTarget = .chat }
+            trailingAction: format == "azure" ? nil : {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    store.activeSheet = .modelPicker(.chat)
+                }
+            }
         )
         GlassDivider()
         secretFieldRow(title: "密钥", name: f("Key"), fallbackPlaceholder: "没有可以留空")
@@ -339,7 +347,9 @@ struct ModelTab: View {
                 let defaultModel = v.providers.first(where: { $0.id == imgId })?.image?.model ?? ""
                 GlassDivider()
                 textInputRow(title: "模型", name: "ImageModel", placeholder: defaultModel.isEmpty ? "必填" : defaultModel, trailingTitle: "选择") {
-                    pickTarget = .image
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        store.activeSheet = .modelPicker(.image)
+                    }
                 }
 
                 GlassDivider()
@@ -552,10 +562,11 @@ struct ModelTab: View {
     }
 }
 
-struct ModelPickerSheet: View {
+struct ModelPickerSheetContent: View {
     @ObservedObject var store: PanelStore
     let target: ModelPickTarget
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     @State private var loading = true
     @State private var errorText: String?
@@ -565,67 +576,103 @@ struct ModelPickerSheet: View {
     @State private var search = ""
 
     var body: some View {
-        NavigationView {
-            Group {
-                if loading {
-                    ProgressView("正在拉取模型列表……")
-                } else if let error = errorText {
-                    VStack(spacing: 12) {
-                        Text(error)
-                            .foregroundColor(.red)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-                        Button("重试") {
-                            Task { await fetchModels() }
-                        }
-                        .buttonStyle(.borderedProminent)
+        VStack(spacing: 0) {
+            if loading {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("正在向服务商获取模型列表……")
+                        .font(.system(size: 13.5))
+                        .foregroundColor(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 16)
+            } else if let error = errorText {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(error)
+                        .font(.system(size: 13.5))
+                        .foregroundColor(ThemePalette.badFg(scheme))
+                    GlassSecondaryButton(title: "重试", small: true) {
+                        Task { await fetchModels() }
                     }
-                } else {
-                    List {
-                        let visible = filtered(models)
-                        ForEach(visible, id: \.self) { id in
-                            Button(id) {
-                                pick(id)
-                            }
-                        }
-                        if !hidden.isEmpty {
-                            if showHidden {
-                                Section("其它类型（嵌入 / 语音等）") {
-                                    ForEach(filtered(hidden), id: \.self) { id in
-                                        Button(id) {
-                                            pick(id)
-                                        }
-                                    }
-                                }
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                TextField("搜索", text: $search)
+                    .font(.system(size: 16))
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .padding(.horizontal, 12)
+                    .frame(height: 44)
+                    .background(ThemePalette.fieldBg(scheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(ThemePalette.line(scheme), lineWidth: 0.8)
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+
+                ScrollView {
+                    let pool = showHidden ? (models + hidden).sorted() : models
+                    let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let shown = q.isEmpty ? pool : pool.filter { $0.localizedCaseInsensitiveContains(q) }
+
+                    GlassBoxedList {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            if shown.isEmpty {
+                                Text(pool.isEmpty && hidden.isEmpty ? "服务商没有返回任何模型" : "没有匹配的模型")
+                                    .font(.system(size: 13.5))
+                                    .foregroundColor(.secondary)
+                                    .padding(.horizontal, 16)
+                                    .frame(minHeight: 46, alignment: .leading)
                             } else {
-                                Button("显示其它 \(hidden.count) 个非对话模型") {
-                                    showHidden = true
+                                ForEach(Array(shown.prefix(200).enumerated()), id: \.offset) { idx, id in
+                                    if idx > 0 {
+                                        GlassDivider()
+                                    }
+                                    Button {
+                                        pick(id)
+                                    } label: {
+                                        Text(id)
+                                            .font(.system(size: 14.5))
+                                            .foregroundColor(.primary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.horizontal, 16)
+                                            .frame(minHeight: 46)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
                                 }
-                                .foregroundColor(.secondary)
+                            }
+
+                            if !hidden.isEmpty && !showHidden {
+                                GlassDivider()
+                                Button {
+                                    showHidden = true
+                                } label: {
+                                    Text("显示另外 \(hidden.count) 个（嵌入、语音、画图等）")
+                                        .font(.system(size: 13.5, weight: .medium))
+                                        .foregroundColor(ThemePalette.link(scheme))
+                                        .frame(maxWidth: .infinity, alignment: .center)
+                                        .padding(.horizontal, 16)
+                                        .frame(minHeight: 46)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
-                    .searchable(text: $search, prompt: "搜索模型名称")
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 18)
                 }
-            }
-            .navigationTitle(target == .image ? "选择绘图模型" : "选择对话模型")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
-                }
-            }
-            .task {
-                await fetchModels()
             }
         }
-        .navigationViewStyle(.stack)
-    }
-
-    private func filtered(_ items: [String]) -> [String] {
-        let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return items }
-        return items.filter { $0.localizedCaseInsensitiveContains(q) }
+        .task(id: target) {
+            await fetchModels()
+        }
     }
 
     private func fetchModels() async {
@@ -654,50 +701,77 @@ struct ModelPickerSheet: View {
         } else if let name = store.modelName(for: store.val("Provider")) {
             store.edit(name, id)
         }
-        dismiss()
+        onClose()
     }
 }
 
-struct TemplatePickerSheet: View {
+struct TemplatePickerSheetContent: View {
     @ObservedObject var store: PanelStore
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
 
     var body: some View {
         let templates = store.view?.templates ?? []
+        let formats = store.view?.formats ?? []
         let groups = templates.reduce(into: [String]()) { acc, item in
             if !acc.contains(item.group) { acc.append(item.group) }
         }
-        return NavigationView {
-            List {
-                ForEach(groups, id: \.self) { group in
-                    Section(group) {
-                        ForEach(templates.filter { $0.group == group }) { item in
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { gIdx, group in
+                    Text(group)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 20)
+                        .padding(.top, gIdx == 0 ? 2 : 16)
+                        .padding(.bottom, 6)
+
+                    let items = templates.filter { $0.group == group }
+                    GlassBoxedList {
+                        ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
+                            if idx > 0 {
+                                GlassDivider()
+                            }
+                            let fmtLabel = formats.first(where: { $0.id == item.format })?.label ?? item.format
+                            let host = item.url.replacingOccurrences(of: #"^https?://"#, with: "", options: .regularExpression)
+                            let detailParts = [
+                                item.name == fmtLabel ? "" : fmtLabel,
+                                item.note.isEmpty ? host : item.note
+                            ].filter { !$0.isEmpty }
+
                             Button {
                                 store.addCustomProvider(from: item)
-                                dismiss()
+                                onClose()
                             } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(item.name)
-                                        .foregroundColor(.primary)
-                                    if !item.note.isEmpty {
-                                        Text(item.note)
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.name)
+                                            .font(.system(size: 14.5, weight: .medium))
+                                            .foregroundColor(.primary)
+                                        if !detailParts.isEmpty {
+                                            Text(detailParts.joined(separator: " · "))
+                                                .font(.system(size: 12))
+                                                .foregroundColor(.secondary)
+                                                .lineLimit(2)
+                                        }
                                     }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(.secondary)
                                 }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 9)
+                                .frame(minHeight: 46)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(.horizontal, 16)
                 }
             }
-            .navigationTitle("添加服务商")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-            }
+            .padding(.bottom, 18)
         }
-        .navigationViewStyle(.stack)
     }
 }

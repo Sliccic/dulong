@@ -519,3 +519,135 @@ extension View {
         }
     }
 }
+
+struct GlassBottomSheet<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("siriPanelLook") private var lookRaw: String = PanelLook.glass.rawValue
+    let title: String
+    let onDismiss: () -> Void
+    let content: Content
+
+    @State private var dragOffset: CGFloat = 0
+
+    init(title: String, onDismiss: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.onDismiss = onDismiss
+        self.content = content()
+    }
+
+    private var look: PanelLook { PanelLook(rawValue: lookRaw) ?? .glass }
+
+    var body: some View {
+        GeometryReader { geo in
+            let maxSheetHeight = max(220, min(geo.size.height * 0.78, 620))
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(scheme == .dark ? 0.52 : 0.32)
+                    .ignoresSafeArea()
+                    .onTapGesture { onDismiss() }
+
+                VStack(spacing: 0) {
+                    // Drag handle + header (matches .sheet-head)
+                    VStack(spacing: 10) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.38))
+                            .frame(width: 36, height: 4)
+                            .padding(.top, 8)
+
+                        HStack {
+                            Text(title)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Button("取消") {
+                                onDismiss()
+                            }
+                            .font(.system(size: 14.5, weight: .medium))
+                            .foregroundColor(ThemePalette.link(scheme))
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 10)
+                    }
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture()
+                            .onChanged { value in
+                                if value.translation.height > 0 {
+                                    dragOffset = value.translation.height
+                                }
+                            }
+                            .onEnded { value in
+                                if value.translation.height > 90 || value.predictedEndTranslation.height > 180 {
+                                    onDismiss()
+                                } else {
+                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                        dragOffset = 0
+                                    }
+                                }
+                            }
+                    )
+
+                    content
+                        .frame(maxWidth: .infinity)
+                }
+                .frame(maxWidth: 540)
+                .frame(maxHeight: maxSheetHeight)
+                .background(sheetBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(scheme == .dark ? 0.18 : 0.72),
+                                    Color.white.opacity(scheme == .dark ? 0.06 : 0.25),
+                                    Color.clear
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: look == .glass ? 1 : 0.5
+                        )
+                )
+                .shadow(color: .black.opacity(scheme == .dark ? 0.60 : 0.18), radius: 22, y: -4)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
+                .offset(y: dragOffset)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var sheetBackground: some View {
+        if look == .glass {
+            ZStack {
+                Color.clear.background(.ultraThinMaterial)
+                (scheme == .dark
+                    ? Color(red: 28/255, green: 33/255, blue: 44/255).opacity(0.68)
+                    : Color.white.opacity(0.58))
+            }
+        } else {
+            Color(.secondarySystemGroupedBackground)
+        }
+    }
+}
+
+struct GlassBoxedList<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content
+        }
+        .background(scheme == .dark ? Color.white.opacity(0.055) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.045))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(scheme == .dark ? Color.white.opacity(0.14) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.12), lineWidth: 0.5)
+        )
+    }
+}

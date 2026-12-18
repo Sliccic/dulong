@@ -7,6 +7,18 @@ enum ModelPickTarget: String, Identifiable {
     var id: String { rawValue }
 }
 
+enum ActiveSheet: Identifiable, Equatable {
+    case modelPicker(ModelPickTarget)
+    case templatePicker
+
+    var id: String {
+        switch self {
+        case .modelPicker(let target): return "model-\(target.rawValue)"
+        case .templatePicker: return "templates"
+        }
+    }
+}
+
 @MainActor
 final class PanelStore: ObservableObject {
     @Published var view: PanelView?
@@ -23,6 +35,7 @@ final class PanelStore: ObservableObject {
     @Published var drawResult: DrawResponse?
     @Published var toastMessage: String?
     @Published var toastIsError = false
+    @Published var activeSheet: ActiveSheet?
 
     private let api = PanelAPI()
     private var toastTask: Task<Void, Never>?

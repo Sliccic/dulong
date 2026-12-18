@@ -14,6 +14,24 @@ struct ContentView: View {
 
             contentBody
 
+            if let sheet = store.activeSheet {
+                let close = {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        store.activeSheet = nil
+                    }
+                }
+                GlassBottomSheet(title: sheet == .templatePicker ? "添加服务商" : "选择模型", onDismiss: close) {
+                    switch sheet {
+                    case .modelPicker(let target):
+                        ModelPickerSheetContent(store: store, target: target, onClose: close)
+                    case .templatePicker:
+                        TemplatePickerSheetContent(store: store, onClose: close)
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(15)
+            }
+
             if let toast = store.toastMessage {
                 Text(toast)
                     .font(.system(size: 13.5, weight: .medium))
