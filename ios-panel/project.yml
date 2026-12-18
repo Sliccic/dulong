@@ -1,0 +1,27 @@
+name: SiriPanel
+options:
+  bundleIdPrefix: com.sliccic
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  SiriPanel:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: SiriPanel
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        INFOPLIST_FILE: SiriPanel/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.sliccic.siripanel
+        PRODUCT_NAME: SiriPanel
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO

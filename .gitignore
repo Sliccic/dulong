@@ -1,1 +1,6 @@
 node_modules/
+ios-panel/build/
+ios-panel/Payload/
+ios-panel/*.xcodeproj
+ios-panel/*.ipa
+.DS_Store
