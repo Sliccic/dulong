@@ -2,12 +2,12 @@ name: SiriPanel
 options:
   bundleIdPrefix: com.sliccic
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "16.0"
 targets:
   SiriPanel:
     type: application
     platform: iOS
-    deploymentTarget: "15.0"
+    deploymentTarget: "16.0"
     sources:
       - path: SiriPanel
         excludes:

@@ -14,41 +14,14 @@ struct ContentView: View {
 
             contentBody
 
-            if let sheet = store.activeSheet {
-                let close = {
-                    withAnimation(.easeOut(duration: 0.18)) {
-                        store.activeSheet = nil
-                    }
-                }
-                GlassBottomSheet(title: sheet == .templatePicker ? "添加服务商" : "选择模型", onDismiss: close) {
-                    switch sheet {
-                    case .modelPicker(let target):
-                        ModelPickerSheetContent(store: store, target: target, onClose: close)
-                    case .templatePicker:
-                        TemplatePickerSheetContent(store: store, onClose: close)
-                    }
-                }
-                .transition(.opacity)
-                .zIndex(15)
-            }
-
             if let toast = store.toastMessage {
                 Text(toast)
                     .font(.system(size: 13.5, weight: .medium))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(
-                        Group {
-                            if store.toastIsError {
-                                Color(red: 180/255, green: 35/255, blue: 24/255).opacity(0.93)
-                            } else {
-                                Color(red: 24/255, green: 27/255, blue: 34/255).opacity(0.88)
-                            }
-                        }
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                    .foregroundColor(.primary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .liquidGlassCapsule()
+                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
                     .padding(.top, 12)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .zIndex(20)
@@ -59,6 +32,24 @@ struct ContentView: View {
             await store.loadInitial()
         }
         .animation(.easeInOut(duration: 0.2), value: store.toastMessage)
+        .sheet(item: $store.activeSheet) { sheet in
+            SheetContainer(title: sheet == .templatePicker ? "添加服务商" : "选择模型") {
+                store.activeSheet = nil
+            } content: {
+                switch sheet {
+                case .modelPicker(let target):
+                    ModelPickerSheetContent(store: store, target: target) {
+                        store.activeSheet = nil
+                    }
+                case .templatePicker:
+                    TemplatePickerSheetContent(store: store) {
+                        store.activeSheet = nil
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
     }
 
     @ViewBuilder
@@ -107,33 +98,51 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 GlassHeaderBar(subtitle: subtitle, statusText: badge.text, statusColor: badge.color)
 
-                ZStack(alignment: .bottom) {
-                    Group {
-                        switch selectedTab {
-                        case 0:
-                            OverviewTab(store: store, onJumpToModels: { selectedTab = 1 }, onJumpToTakeover: { selectedTab = 3 })
-                        case 1:
-                            ModelTab(store: store)
-                        case 2:
-                            PromptsTab(store: store)
-                        case 3:
-                            TakeoverTab(store: store)
-                        default:
-                            SettingsTab(store: store)
+                TabView(selection: $selectedTab) {
+                    OverviewTab(store: store, onJumpToModels: { selectedTab = 1 }, onJumpToTakeover: { selectedTab = 3 })
+                        .ambientBackdrop(look: look)
+                        .tabItem {
+                            Label("概览", systemImage: "house")
                         }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .tag(0)
 
+                    ModelTab(store: store)
+                        .ambientBackdrop(look: look)
+                        .tabItem {
+                            Label("模型", systemImage: "cpu")
+                        }
+                        .tag(1)
+
+                    PromptsTab(store: store)
+                        .ambientBackdrop(look: look)
+                        .tabItem {
+                            Label("提示词", systemImage: "doc.text")
+                        }
+                        .tag(2)
+
+                    TakeoverTab(store: store)
+                        .ambientBackdrop(look: look)
+                        .tabItem {
+                            Label("接管", systemImage: "switch.2")
+                        }
+                        .tag(3)
+
+                    SettingsTab(store: store)
+                        .ambientBackdrop(look: look)
+                        .tabItem {
+                            Label("设置", systemImage: "slider.horizontal.3")
+                        }
+                        .tag(4)
+                }
+                .safeAreaInset(edge: .bottom) {
                     if store.hasUnsaved {
                         unsavedBar
-                            .padding(.horizontal, 14)
-                            .padding(.bottom, 10)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 8)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .animation(.spring(response: 0.28, dampingFraction: 0.85), value: store.hasUnsaved)
-
-                glassTabBar
             }
         } else {
             VStack {
@@ -160,78 +169,129 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
     private var unsavedBar: some View {
-        HStack(spacing: 8) {
+        let barContent = HStack(spacing: 8) {
             Text("\(store.unsavedCount) 项未保存")
                 .font(.system(size: 13.5, weight: .medium))
-                .padding(.leading, 8)
+                .padding(.leading, 10)
             Spacer()
             GlassSecondaryButton(title: "放弃", small: true) {
                 store.discard()
             }
             .disabled(store.saving)
 
-            Button {
-                Task { await store.save() }
-            } label: {
-                HStack(spacing: 5) {
-                    if store.saving {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                            .scaleEffect(0.75)
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                Button {
+                    Task { await store.save() }
+                } label: {
+                    HStack(spacing: 5) {
+                        if store.saving {
+                            ProgressView()
+                                .scaleEffect(0.75)
+                        }
+                        Text("保存")
+                            .font(.system(size: 13, weight: .semibold))
                     }
-                    Text("保存")
-                        .font(.system(size: 13, weight: .semibold))
+                    .frame(height: 24)
                 }
-                .foregroundColor(.white)
-                .padding(.horizontal, 14)
-                .frame(height: 32)
-                .background(ThemePalette.accent(scheme))
-                .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                .buttonStyle(.glassProminent)
+                .tint(ThemePalette.accent(scheme))
+                .disabled(store.saving)
+            } else {
+                legacySaveButton
             }
-            .buttonStyle(.plain)
-            .disabled(store.saving)
+            #else
+            legacySaveButton
+            #endif
         }
-        .padding(8)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(scheme == .dark ? 0.16 : 0.60), lineWidth: 0.8)
-        )
-        .shadow(color: .black.opacity(scheme == .dark ? 0.55 : 0.15), radius: 14, y: 6)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .liquidGlassCapsule()
+
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 10) {
+                barContent
+            }
+        } else {
+            barContent
+        }
+        #else
+        barContent
+        #endif
     }
 
-    private var glassTabBar: some View {
-        HStack(spacing: 0) {
-            tabItem(index: 0, title: "概览", icon: "house")
-            tabItem(index: 1, title: "模型", icon: "cpu")
-            tabItem(index: 2, title: "提示词", icon: "doc.text")
-            tabItem(index: 3, title: "接管", icon: "switch.2")
-            tabItem(index: 4, title: "设置", icon: "slider.horizontal.3")
-        }
-        .padding(.top, 6)
-        .padding(.bottom, 4)
-        .background(.ultraThinMaterial)
-        .overlay(GlassDivider(), alignment: .top)
-    }
-
-    private func tabItem(index: Int, title: String, icon: String) -> some View {
-        let active = selectedTab == index
-        return Button {
-            selectedTab = index
+    private var legacySaveButton: some View {
+        Button {
+            Task { await store.save() }
         } label: {
-            VStack(spacing: 2) {
-                Image(systemName: active ? "\(icon).fill" : icon)
-                    .font(.system(size: 19, weight: active ? .semibold : .regular))
-                    .frame(height: 22)
-                Text(title)
-                    .font(.system(size: 10.5, weight: active ? .semibold : .medium))
+            HStack(spacing: 5) {
+                if store.saving {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        .scaleEffect(0.75)
+                }
+                Text("保存")
+                    .font(.system(size: 13, weight: .semibold))
             }
-            .foregroundColor(active ? ThemePalette.link(scheme) : .secondary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 2)
+            .foregroundColor(.white)
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .background(ThemePalette.accent(scheme))
+            .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(store.saving)
+    }
+}
+
+private struct SheetContainer<Content: View>: View {
+    let title: String
+    let onClose: () -> Void
+    let content: Content
+
+    init(title: String, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.onClose = onClose
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 18, weight: .semibold))
+                Spacer()
+                closeButton
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private var closeButton: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.glass)
+        } else {
+            Button("取消", action: onClose)
+                .font(.system(size: 15, weight: .medium))
+        }
+        #else
+        Button("取消", action: onClose)
+            .font(.system(size: 15, weight: .medium))
+        #endif
     }
 }

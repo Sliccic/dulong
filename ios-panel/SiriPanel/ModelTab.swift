@@ -600,20 +600,30 @@ struct ModelPickerSheetContent: View {
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                TextField("搜索", text: $search)
-                    .font(.system(size: 16))
-                    .autocapitalization(.none)
-                    .disableAutocorrection(true)
-                    .padding(.horizontal, 12)
-                    .frame(height: 44)
-                    .background(ThemePalette.fieldBg(scheme))
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(ThemePalette.line(scheme), lineWidth: 0.8)
-                    )
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(.secondary)
+                    TextField("搜索模型", text: $search)
+                        .font(.system(size: 16))
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                    if !search.isEmpty {
+                        Button {
+                            search = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 15))
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .liquidGlassCapsule(interactive: true)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
 
                 ScrollView {
                     let pool = showHidden ? (models + hidden).sorted() : models

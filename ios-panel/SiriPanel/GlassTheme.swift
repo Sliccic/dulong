@@ -6,7 +6,7 @@ enum PanelLook: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .glass: return "高斯模糊"
+        case .glass: return "液态玻璃"
         case .minimal: return "简约"
         }
     }
@@ -18,8 +18,8 @@ enum ThemePalette {
             return Color(.systemGroupedBackground)
         }
         return scheme == .dark
-            ? Color(red: 15/255, green: 19/255, blue: 26/255)
-            : Color(red: 238/255, green: 242/255, blue: 246/255)
+            ? Color(red: 12/255, green: 16/255, blue: 24/255)
+            : Color(red: 236/255, green: 241/255, blue: 248/255)
     }
 
     static func accent(_ scheme: ColorScheme) -> Color {
@@ -42,8 +42,8 @@ enum ThemePalette {
 
     static func goodBg(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 48/255, green: 209/255, blue: 88/255).opacity(0.16)
-            : Color(red: 22/255, green: 163/255, blue: 74/255).opacity(0.13)
+            ? Color(red: 48/255, green: 209/255, blue: 88/255).opacity(0.18)
+            : Color(red: 22/255, green: 163/255, blue: 74/255).opacity(0.14)
     }
 
     static func badFg(_ scheme: ColorScheme) -> Color {
@@ -54,8 +54,8 @@ enum ThemePalette {
 
     static func badBg(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 255/255, green: 69/255, blue: 58/255).opacity(0.16)
-            : Color(red: 220/255, green: 38/255, blue: 38/255).opacity(0.11)
+            ? Color(red: 255/255, green: 69/255, blue: 58/255).opacity(0.18)
+            : Color(red: 220/255, green: 38/255, blue: 38/255).opacity(0.12)
     }
 
     static func warnFg(_ scheme: ColorScheme) -> Color {
@@ -71,15 +71,15 @@ enum ThemePalette {
     }
 
     static func line(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.09) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.08)
+        scheme == .dark ? Color.white.opacity(0.10) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.08)
     }
 
     static func chipBg(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.55)
+        scheme == .dark ? Color.white.opacity(0.09) : Color.white.opacity(0.55)
     }
 
     static func fieldBg(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.52)
+        scheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.55)
     }
 }
 
@@ -99,28 +99,26 @@ struct AmbientBackground: View {
                     let w = geo.size.width
                     let h = geo.size.height
                     ZStack {
-                        // Top-right cool blue glow
                         Circle()
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        scheme == .dark ? Color(red: 45/255, green: 112/255, blue: 238/255).opacity(0.42) : Color(red: 96/255, green: 165/255, blue: 250/255).opacity(0.50),
+                                        scheme == .dark ? Color(red: 45/255, green: 118/255, blue: 245/255).opacity(0.48) : Color(red: 96/255, green: 165/255, blue: 250/255).opacity(0.56),
                                         .clear
                                     ],
                                     center: .center,
                                     startRadius: 10,
-                                    endRadius: w * 0.55
+                                    endRadius: w * 0.56
                                 )
                             )
-                            .frame(width: w * 0.95, height: w * 0.95)
-                            .position(x: w * (drift ? 0.86 : 0.78), y: h * (drift ? 0.25 : 0.19))
+                            .frame(width: w * 0.96, height: w * 0.96)
+                            .position(x: w * (drift ? 0.86 : 0.78), y: h * (drift ? 0.24 : 0.18))
 
-                        // Mid-left warm peach glow
                         Circle()
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        scheme == .dark ? Color(red: 214/255, green: 114/255, blue: 58/255).opacity(0.32) : Color(red: 251/255, green: 176/255, blue: 124/255).opacity(0.48),
+                                        scheme == .dark ? Color(red: 224/255, green: 120/255, blue: 64/255).opacity(0.36) : Color(red: 251/255, green: 176/255, blue: 124/255).opacity(0.52),
                                         .clear
                                     ],
                                     center: .center,
@@ -129,14 +127,13 @@ struct AmbientBackground: View {
                                 )
                             )
                             .frame(width: w * 1.05, height: w * 1.05)
-                            .position(x: w * (drift ? 0.12 : 0.22), y: h * (drift ? 0.58 : 0.65))
+                            .position(x: w * (drift ? 0.12 : 0.22), y: h * (drift ? 0.56 : 0.64))
 
-                        // Top-left teal glow
                         Circle()
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        scheme == .dark ? Color(red: 20/255, green: 148/255, blue: 132/255).opacity(0.30) : Color(red: 110/255, green: 212/255, blue: 190/255).opacity(0.38),
+                                        scheme == .dark ? Color(red: 24/255, green: 162/255, blue: 145/255).opacity(0.34) : Color(red: 110/255, green: 212/255, blue: 190/255).opacity(0.42),
                                         .clear
                                     ],
                                     center: .center,
@@ -147,12 +144,11 @@ struct AmbientBackground: View {
                             .frame(width: w * 0.9, height: w * 0.9)
                             .position(x: w * (drift ? 0.22 : 0.15), y: h * (drift ? 0.22 : 0.29))
 
-                        // Bottom-right indigo-blue glow
                         Circle()
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        scheme == .dark ? Color(red: 52/255, green: 108/255, blue: 212/255).opacity(0.28) : Color(red: 132/255, green: 182/255, blue: 250/255).opacity(0.36),
+                                        scheme == .dark ? Color(red: 64/255, green: 116/255, blue: 226/255).opacity(0.32) : Color(red: 132/255, green: 182/255, blue: 250/255).opacity(0.40),
                                         .clear
                                     ],
                                     center: .center,
@@ -189,53 +185,65 @@ struct GlassCard<Content: View>: View {
     private var look: PanelLook { PanelLook(rawValue: lookRaw) ?? .glass }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let inner = VStack(alignment: .leading, spacing: 0) {
             content
         }
-        .background(cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(rimGradient, lineWidth: look == .glass ? 1 : 0.5)
-        )
-        .shadow(
-            color: Color.black.opacity(look == .glass ? (scheme == .dark ? 0.40 : 0.08) : 0.04),
-            radius: look == .glass ? 14 : 4,
-            x: 0,
-            y: look == .glass ? 6 : 1
-        )
+
+        if look == .glass {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                inner
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            } else {
+                legacyGlassCard(inner)
+            }
+            #else
+            legacyGlassCard(inner)
+            #endif
+        } else {
+            inner
+                .background(Color(.secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(ThemePalette.line(scheme), lineWidth: 0.5)
+                )
+        }
     }
 
     @ViewBuilder
-    private var cardBackground: some View {
-        if look == .glass {
-            ZStack {
-                Color.clear.background(.ultraThinMaterial)
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(scheme == .dark ? 0.05 : 0.24),
-                        Color.clear
-                    ],
-                    startPoint: .top,
-                    endPoint: .center
-                )
-                (scheme == .dark
-                    ? Color(red: 24/255, green: 29/255, blue: 39/255).opacity(0.45)
-                    : Color.white.opacity(0.32))
-            }
-        } else {
-            Color(.secondarySystemGroupedBackground)
-        }
-    }
-
-    private var rimGradient: LinearGradient {
-        if look == .minimal {
-            return LinearGradient(colors: [ThemePalette.line(scheme)], startPoint: .top, endPoint: .bottom)
-        }
-        let a = scheme == .dark ? Color.white.opacity(0.18) : Color.white.opacity(0.72)
-        let b = scheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.28)
-        let c = scheme == .dark ? Color.white.opacity(0.03) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.06)
-        return LinearGradient(colors: [a, b, c, b], startPoint: .topLeading, endPoint: .bottomTrailing)
+    private func legacyGlassCard<V: View>(_ inner: V) -> some View {
+        inner
+            .background(
+                ZStack {
+                    Color.clear.background(.ultraThinMaterial)
+                    LinearGradient(
+                        colors: [Color.white.opacity(scheme == .dark ? 0.05 : 0.24), Color.clear],
+                        startPoint: .top,
+                        endPoint: .center
+                    )
+                    (scheme == .dark
+                        ? Color(red: 24/255, green: 29/255, blue: 39/255).opacity(0.45)
+                        : Color.white.opacity(0.32))
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(scheme == .dark ? 0.18 : 0.72),
+                                Color.white.opacity(scheme == .dark ? 0.06 : 0.28),
+                                Color.clear
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: Color.black.opacity(scheme == .dark ? 0.40 : 0.08), radius: 14, x: 0, y: 6)
     }
 }
 
@@ -250,26 +258,28 @@ struct GlassDivider: View {
 }
 
 struct GlassHeaderBar: View {
-    @Environment(\.colorScheme) private var scheme
+    @AppStorage("siriPanelLook") private var lookRaw: String = PanelLook.glass.rawValue
     let subtitle: String
     let statusText: String
     let statusColor: Color
 
+    private var look: PanelLook { PanelLook(rawValue: lookRaw) ?? .glass }
+
     var body: some View {
-        HStack(spacing: 10) {
+        let bar = HStack(spacing: 10) {
             Image("BrandIcon")
                 .resizable()
                 .scaledToFill()
-                .frame(width: 32, height: 32)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .frame(width: 30, height: 30)
+                .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                 .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Siri 大模型")
-                    .font(.system(size: 15.5, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.primary)
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11.5))
                     .foregroundColor(.secondary)
                     .lineLimit(1)
             }
@@ -281,14 +291,37 @@ struct GlassHeaderBar: View {
                     .fill(statusColor)
                     .frame(width: 6, height: 6)
                 Text(statusText)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundColor(statusColor)
             }
+            .padding(.trailing, 4)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
-        .background(.ultraThinMaterial)
-        .overlay(GlassDivider(), alignment: .bottom)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+
+        if look == .glass {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                bar
+                    .glassEffect(.regular, in: Capsule())
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                    .padding(.bottom, 4)
+            } else {
+                bar
+                    .background(.ultraThinMaterial)
+                    .overlay(GlassDivider(), alignment: .bottom)
+            }
+            #else
+            bar
+                .background(.ultraThinMaterial)
+                .overlay(GlassDivider(), alignment: .bottom)
+            #endif
+        } else {
+            bar
+                .background(.ultraThinMaterial)
+                .overlay(GlassDivider(), alignment: .bottom)
+        }
     }
 }
 
@@ -305,10 +338,10 @@ struct StatusBadge: View {
         Text(text)
             .font(.system(size: 11.5, weight: .medium))
             .foregroundColor(fg)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3.5)
             .background(bg)
-            .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+            .clipShape(Capsule())
     }
 
     private var fg: Color {
@@ -326,8 +359,8 @@ struct StatusBadge: View {
         case .good: return ThemePalette.goodBg(scheme)
         case .bad: return ThemePalette.badBg(scheme)
         case .warn: return ThemePalette.warnBg(scheme)
-        case .accent: return ThemePalette.accent(scheme).opacity(scheme == .dark ? 0.16 : 0.10)
-        case .neutral: return scheme == .dark ? Color.white.opacity(0.07) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.05)
+        case .accent: return ThemePalette.accent(scheme).opacity(scheme == .dark ? 0.18 : 0.12)
+        case .neutral: return scheme == .dark ? Color.white.opacity(0.08) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.06)
         }
     }
 }
@@ -377,6 +410,32 @@ struct GlassPrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            Button(action: action) {
+                HStack(spacing: 7) {
+                    if busy {
+                        ProgressView()
+                            .scaleEffect(0.85)
+                    }
+                    Text(title)
+                        .font(.system(size: 14.5, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 32)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(ThemePalette.accent(scheme))
+            .disabled(busy)
+        } else {
+            legacyButton
+        }
+        #else
+        legacyButton
+        #endif
+    }
+
+    private var legacyButton: some View {
         Button(action: action) {
             HStack(spacing: 7) {
                 if busy {
@@ -399,11 +458,7 @@ struct GlassPrimaryButton: View {
                     endPoint: .bottom
                 )
             )
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
-            )
+            .clipShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(busy)
@@ -419,6 +474,25 @@ struct GlassSecondaryButton: View {
     let action: () -> Void
 
     var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            Button(action: action) {
+                Text(title)
+                    .font(.system(size: small ? 13 : 14.5, weight: .medium))
+                    .foregroundColor(danger ? ThemePalette.badFg(scheme) : .primary)
+                    .frame(maxWidth: small ? nil : .infinity)
+                    .frame(height: small ? 24 : 32)
+            }
+            .buttonStyle(.glass)
+        } else {
+            legacyButton
+        }
+        #else
+        legacyButton
+        #endif
+    }
+
+    private var legacyButton: some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: small ? 13 : 14.5, weight: .medium))
@@ -427,9 +501,9 @@ struct GlassSecondaryButton: View {
                 .padding(.horizontal, small ? 12 : 14)
                 .frame(height: small ? 32 : 44)
                 .background(scheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.55))
-                .clipShape(RoundedRectangle(cornerRadius: small ? 7.5 : 9, style: .continuous))
+                .clipShape(Capsule())
                 .overlay(
-                    RoundedRectangle(cornerRadius: small ? 7.5 : 9, style: .continuous)
+                    Capsule()
                         .strokeBorder(ThemePalette.line(scheme), lineWidth: 0.5)
                 )
         }
@@ -509,128 +583,6 @@ struct GlassKeyValueRow: View {
     }
 }
 
-extension View {
-    @ViewBuilder
-    func hideEditorBackground() -> some View {
-        if #available(iOS 16.0, *) {
-            self.scrollContentBackground(.hidden)
-        } else {
-            self
-        }
-    }
-}
-
-struct GlassBottomSheet<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    @AppStorage("siriPanelLook") private var lookRaw: String = PanelLook.glass.rawValue
-    let title: String
-    let onDismiss: () -> Void
-    let content: Content
-
-    @State private var dragOffset: CGFloat = 0
-
-    init(title: String, onDismiss: @escaping () -> Void, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.onDismiss = onDismiss
-        self.content = content()
-    }
-
-    private var look: PanelLook { PanelLook(rawValue: lookRaw) ?? .glass }
-
-    var body: some View {
-        GeometryReader { geo in
-            let maxSheetHeight = max(220, min(geo.size.height * 0.78, 620))
-            ZStack(alignment: .bottom) {
-                Color.black.opacity(scheme == .dark ? 0.52 : 0.32)
-                    .ignoresSafeArea()
-                    .onTapGesture { onDismiss() }
-
-                VStack(spacing: 0) {
-                    // Drag handle + header (matches .sheet-head)
-                    VStack(spacing: 10) {
-                        Capsule()
-                            .fill(Color.secondary.opacity(0.38))
-                            .frame(width: 36, height: 4)
-                            .padding(.top, 8)
-
-                        HStack {
-                            Text(title)
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.primary)
-                            Spacer()
-                            Button("取消") {
-                                onDismiss()
-                            }
-                            .font(.system(size: 14.5, weight: .medium))
-                            .foregroundColor(ThemePalette.link(scheme))
-                        }
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 10)
-                    }
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture()
-                            .onChanged { value in
-                                if value.translation.height > 0 {
-                                    dragOffset = value.translation.height
-                                }
-                            }
-                            .onEnded { value in
-                                if value.translation.height > 90 || value.predictedEndTranslation.height > 180 {
-                                    onDismiss()
-                                } else {
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                        dragOffset = 0
-                                    }
-                                }
-                            }
-                    )
-
-                    content
-                        .frame(maxWidth: .infinity)
-                }
-                .frame(maxWidth: 540)
-                .frame(maxHeight: maxSheetHeight)
-                .background(sheetBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(scheme == .dark ? 0.18 : 0.72),
-                                    Color.white.opacity(scheme == .dark ? 0.06 : 0.25),
-                                    Color.clear
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: look == .glass ? 1 : 0.5
-                        )
-                )
-                .shadow(color: .black.opacity(scheme == .dark ? 0.60 : 0.18), radius: 22, y: -4)
-                .padding(.horizontal, 8)
-                .padding(.bottom, 8)
-                .offset(y: dragOffset)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var sheetBackground: some View {
-        if look == .glass {
-            ZStack {
-                Color.clear.background(.ultraThinMaterial)
-                (scheme == .dark
-                    ? Color(red: 28/255, green: 33/255, blue: 44/255).opacity(0.68)
-                    : Color.white.opacity(0.58))
-            }
-        } else {
-            Color(.secondarySystemGroupedBackground)
-        }
-    }
-}
-
 struct GlassBoxedList<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     let content: Content
@@ -640,14 +592,68 @@ struct GlassBoxedList<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let inner = VStack(alignment: .leading, spacing: 0) {
             content
         }
-        .background(scheme == .dark ? Color.white.opacity(0.055) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.045))
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(scheme == .dark ? Color.white.opacity(0.14) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.12), lineWidth: 0.5)
-        )
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            inner
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else {
+            legacyBoxed(inner)
+        }
+        #else
+        legacyBoxed(inner)
+        #endif
+    }
+
+    private func legacyBoxed<V: View>(_ inner: V) -> some View {
+        inner
+            .background(scheme == .dark ? Color.white.opacity(0.055) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.045))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(scheme == .dark ? Color.white.opacity(0.14) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.12), lineWidth: 0.5)
+            )
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func hideEditorBackground() -> some View {
+        self.scrollContentBackground(.hidden)
+    }
+
+    @ViewBuilder
+    func liquidGlassCapsule(interactive: Bool = false) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.glassEffect(interactive ? .regular.interactive() : .regular, in: Capsule())
+        } else {
+            self
+                .background(.ultraThinMaterial)
+                .clipShape(Capsule())
+        }
+        #else
+        self
+            .background(.ultraThinMaterial)
+            .clipShape(Capsule())
+        #endif
+    }
+
+    @ViewBuilder
+    func liquidGlassTabBarBackground() -> some View {
+        if #available(iOS 16.0, *) {
+            self.toolbarBackground(.hidden, for: .tabBar)
+        } else {
+            self
+        }
+    }
+
+    func ambientBackdrop(look: PanelLook) -> some View {
+        ZStack {
+            AmbientBackground(look: look)
+            self
+        }
     }
 }

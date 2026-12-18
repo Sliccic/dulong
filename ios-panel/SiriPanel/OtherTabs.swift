@@ -214,7 +214,7 @@ struct SettingsTab: View {
                         .padding(.horizontal, 16)
                         .frame(minHeight: 48)
                         GlassDivider()
-                        GlassSectionFoot(text: "高斯模糊带磨砂玻璃卡片和冷暖流光背景；简约是纯色分组卡片。")
+                        GlassSectionFoot(text: "液态玻璃采用系统原生 Liquid Glass 卡片和冷暖流光背景；简约是纯色分组卡片。")
                     }
 
                     GlassCard {
