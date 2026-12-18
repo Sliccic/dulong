@@ -39,7 +39,7 @@ actor PanelAPI {
         let targetURL = headerLocation ?? http?.url ?? response.url
 
         if let url = targetURL,
-           url.path.hasPrefix("/siri-llm/"),
+           (url.path == "/siri-llm" || url.path.hasPrefix("/siri-llm/")),
            let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
            let issued = components.queryItems?.first(where: { $0.name == "t" })?.value,
            !issued.isEmpty {
